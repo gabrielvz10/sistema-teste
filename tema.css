@@ -1,0 +1,50 @@
+/* Look of the tools: navy + gold, dark by default.
+   html:root[data-tema] wins over each app's own :root and dark-mode media blocks. */
+html:root[data-tema="escuro"] {
+  --bg: #0d1220; --surface: #151c2e; --ink: #e8ecf5; --muted: #9aa4bb; --line: #263049;
+  --accent: #d6b450; --accent-soft: #2f2a17; --accent-2: #d6b450;
+  --ok: #5ccf94; --ok-soft: #15302a; --good: #5ccf94; --good-soft: #15302a;
+  --warn: #e9b44c; --warn-soft: #3a3115; --bad: #ff8a80; --bad-soft: #3f2024;
+  --gold: #e3c35a; --gold-soft: #3a3115;
+  --series-1: #338ced; --series-2: #e76624; --bar-1: #d6b450;
+  color-scheme: dark;
+}
+html:root[data-tema="claro"] {
+  --bg: #f3f4f7; --surface: #ffffff; --ink: #141b2d; --muted: #5d6576; --line: #dde1e8;
+  --accent: #14213d; --accent-soft: #e6eaf3; --accent-2: #c9a227;
+  --ok: #1d7a4d; --ok-soft: #e2f3ea; --good: #1d7a4d; --good-soft: #e2f3ea;
+  --warn: #9a6200; --warn-soft: #fdf1d8; --bad: #b3261e; --bad-soft: #fbe5e3;
+  --gold: #a77a00; --gold-soft: #fbf1d4;
+  --series-1: #257de0; --series-2: #f47230; --bar-1: #14213d;
+  color-scheme: light;
+}
+/* Inside the office system the left menu already says which app this is and lets you sign out. */
+html[data-embutido] #btn-logout, html[data-embutido] #btn-sair { display: none !important; }
+
+/* ---------- Polish pass (VectorLab review): one rhythm across the four apps ---------- */
+/* Same content width everywhere, so switching apps in the menu doesn't make the page jump. */
+html[data-tema] .wrap { max-width: 1120px; }
+/* Money and counts in the body font with even-width digits, instead of a typewriter look. */
+html[data-tema] { --f-num: var(--f-body); }
+html[data-tema] .num { font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+/* Depth: a hairline + soft shadow lifts cards off the background (borders first, shadow second). */
+html[data-tema="escuro"] :is(.card, .stat, .panel, .tile, .today) { box-shadow: inset 0 1px 0 rgba(255,255,255,.035), 0 10px 24px -18px rgba(0,0,0,.75); }
+html[data-tema="claro"] :is(.card, .stat, .panel, .tile, .today) { box-shadow: 0 1px 2px rgba(20,33,61,.05), 0 8px 20px -16px rgba(20,33,61,.18); }
+html[data-tema] .stats .stat { box-shadow: none; }
+/* Clickable cards show they are clickable before the mouse arrives. */
+html[data-tema] button.card { transition: border-color .15s ease, transform .15s ease; }
+html[data-tema] button.card:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+/* A visible keyboard focus everywhere. */
+html[data-tema] :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Search fields carry a magnifier so they read as search even when empty. */
+html[data-tema] input[type="search"] { padding-left: 38px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239aa4bb' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: 12px 50%; background-size: 17px; }
+/* Section labels: one size and tracking. */
+html[data-tema] .label { letter-spacing: .08em; }
+/* Respect "reduce motion" in the system settings. */
+@media (prefers-reduced-motion: reduce) {
+  html[data-tema] *, html[data-tema] *::before, html[data-tema] *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+}
+
+/* Who can only look doesn't get the buttons that change things. */
+html[data-so-ver] :is(#btn-new, #btn-import, #fab, #btn-novo, #btn-novo-topo) { display: none !important; }
+[hidden] { display: none !important; }

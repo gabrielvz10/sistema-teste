@@ -1,0 +1,166 @@
+// Broadcasting a hearing to the big screen. This runs in the outer page (the one with the menu), not inside the
+// virtual office, so the broadcast goes on when whoever is broadcasting opens another menu item or changes the view.
+// The video goes straight from this computer to each person (WebRTC); Firestore only carries the "who connects to whom".
+import { getApp } from "../nuvem/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "../nuvem/firebase-auth.js";
+import { getFirestore, collection, doc, query, where, setDoc, updateDoc, deleteDoc, onSnapshot } from "../nuvem/firebase-firestore.js";
+
+const SERVIDORES = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"] }];
+const fs = getFirestore(getApp()), auth = getAuth(getApp());
+let t = null; // the broadcast in progress
+
+const juntarRotas = (pc) => new Promise((ok) => { // waits until this computer knows its own addresses
+  if (pc.iceGatheringState === "complete") return ok();
+  const fim = () => { clearTimeout(limite); pc.removeEventListener("icegatheringstatechange", ver); ok(); };
+  const ver = () => { if (pc.iceGatheringState === "complete") fim(); }, limite = setTimeout(fim, 2500);
+  pc.addEventListener("icegatheringstatechange", ver);
+});
+
+async function iniciar({ nome, pode, comMicrofone }) {
+  if (t) throw new Error("ja-transmitindo");
+  const uid = auth.currentUser.uid;
+  const tela = await navigator.mediaDevices.getDisplayMedia({
+    video: { width: { max: 1920 }, height: { max: 1080 }, frameRate: { ideal: 24, max: 30 } },
+    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+    systemAudio: "include", windowAudio: "system", surfaceSwitching: "include", selfBrowserSurface: "exclude",
+  });
+  let voz = null, vozFalhou = false;
+  if (comMicrofone) { try { voz = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); } catch (e) { vozFalhou = true; } }
+  const video = tela.getVideoTracks()[0], temSom = tela.getAudioTracks().length > 0;
+  const som = new AudioContext(), saida = som.createMediaStreamDestination(), ganhoVoz = som.createGain();
+  if (temSom) som.createMediaStreamSource(new MediaStream(tela.getAudioTracks())).connect(saida);
+  if (voz) som.createMediaStreamSource(voz).connect(ganhoVoz).connect(saida);
+  som.resume().catch(() => {});
+  const eu = t = { uid, sessao: crypto.randomUUID(), pode: pode || null, tela, voz, som, ganhoVoz, fluxo: new MediaStream([video, ...saida.stream.getAudioTracks()]), pares: new Map(), micLigado: !!voz };
+  const ref = doc(fs, "escritorio-telao", "atual"), dados = { uid, nome, sessao: eu.sessao, pode: eu.pode, desde: Date.now() };
+  try { await setDoc(ref, { ...dados, ativo: Date.now() }); } catch (e) { desligar(eu); throw e; }
+  if (t !== eu) return null;
+  video.addEventListener("ended", parar); // "stop sharing" in the browser's own bar
+  eu.batida = setInterval(() => setDoc(ref, { ...dados, ativo: Date.now() }).catch(() => {}), 20000);
+  eu.ouvir = onSnapshot(query(collection(fs, "escritorio-telao-sinais"), where("dono", "==", uid)), (s) => {
+    if (t !== eu) return;
+    const vistos = new Set();
+    s.docs.forEach((d) => {
+      const p = d.data(); vistos.add(d.id);
+      if (p.sessao !== eu.sessao) { deleteDoc(doc(fs, "escritorio-telao-sinais", d.id)).catch(() => {}); return; }
+      if (!eu.pares.has(d.id) && !p.resposta && !p.negado) atender(eu, d.id, p);
+    });
+    for (const [id, pc] of eu.pares) if (!vistos.has(id)) { if (pc) pc.close(); eu.pares.delete(id); mostrar(); }
+  }, () => {});
+  montarBarra(); mostrar();
+  return { temSom, vozFalhou };
+}
+
+async function atender(eu, id, pedido) {
+  const ref = doc(fs, "escritorio-telao-sinais", id);
+  const cliente = !!pedido.codigo && !!eu.codigo && pedido.codigo === eu.codigo; if (pedido.codigo ? !cliente : eu.pode && !eu.pode.includes(pedido.de)) { eu.pares.set(id, null); updateDoc(ref, { negado: true }).catch(() => {}); return; }
+  const pc = new RTCPeerConnection({ iceServers: SERVIDORES }); pc.cliente = cliente; eu.pares.set(id, pc);
+  pc.addEventListener("connectionstatechange", () => { if (pc.connectionState === "failed") pc.close(); mostrar(); });
+  try {
+    await pc.setRemoteDescription({ type: "offer", sdp: pedido.oferta });
+    eu.fluxo.getTracks().forEach((f) => pc.addTrack(f, eu.fluxo));
+    await pc.setLocalDescription(await pc.createAnswer());
+    for (const s of pc.getSenders()) if (s.track && s.track.kind === "video") { const p = s.getParameters(); if (p.encodings && p.encodings[0]) { p.encodings[0].maxBitrate = 2500000; p.degradationPreference = "maintain-resolution"; s.setParameters(p).catch(() => {}); } }
+    await juntarRotas(pc);
+    if (eu.pares.get(id) === pc) await updateDoc(ref, { resposta: pc.localDescription.sdp });
+  } catch (e) { console.error(e); pc.close(); }
+}
+
+function desligar(eu) { // releases the screen and the microphone at once
+  if (t === eu) t = null;
+  if (eu.gravacao) eu.gravacao.parar(); // downloads what was recorded
+  clearInterval(eu.batida); if (eu.ouvir) eu.ouvir();
+  [eu.tela, eu.voz].forEach((f) => f && f.getTracks().forEach((x) => x.stop()));
+  eu.pares.forEach((pc) => pc && pc.close()); eu.som.close().catch(() => {});
+  if (barra) { vaga.disconnect(); barra.remove(); barra = null; document.documentElement.style.removeProperty("--vaga-transmissao"); }
+}
+function parar() {
+  const eu = t; if (!eu) return; const ids = [...eu.pares.keys()]; desligar(eu); if (eu.codigo) deleteDoc(doc(fs, "codigos", eu.codigo)).catch(() => {});
+  setDoc(doc(fs, "escritorio-telao", "atual"), { uid: eu.uid, nome: "", sessao: "", pode: null, desde: 0, ativo: 0 }).catch(() => {});
+  ids.forEach((id) => deleteDoc(doc(fs, "escritorio-telao-sinais", id)).catch(() => {}));
+}
+addEventListener("pagehide", parar);
+onAuthStateChanged(auth, (u) => { if (t && (!u || u.uid !== t.uid)) parar(); });
+
+// ---------- recording ----------
+// Records a stream on this computer and downloads the file when it stops. Nothing is sent anywhere.
+// It lives in the outer page so that whoever is watching still gets the file when the menu changes.
+// "avc3" and not "avc1": with avc1 the picture breaks when its size changes halfway (another window, unstable internet).
+const FORMATOS = ["avc3.640028", "avc3.4D0028", "avc3.42E028", "avc3.42E01F"].flatMap((v) => [v + ",mp4a.40.2", v + ",opus"]).map((c) => "video/mp4;codecs=" + c).concat("video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/mp4");
+const formato = () => (window.MediaRecorder ? FORMATOS.find((f) => MediaRecorder.isTypeSupported(f)) : null);
+const gravacoes = new Set();
+const segurar = (e) => { e.preventDefault(); e.returnValue = ""; }; // closing the site while recording would lose the video: the browser asks first
+function gravar(fluxo, aoTerminar) { // aoTerminar(true) = the file was downloaded
+  const rec = new MediaRecorder(new MediaStream(fluxo.getTracks()), { mimeType: formato(), videoBitsPerSecond: 1500000, audioBitsPerSecond: 96000 }), partes = [];
+  const g = { desde: Date.now(), parar: () => { if (rec.state !== "inactive") rec.stop(); } };
+  rec.addEventListener("dataavailable", (e) => { if (e.data.size) partes.push(e.data); });
+  rec.addEventListener("stop", async () => {
+    gravacoes.delete(g); if (!gravacoes.size) removeEventListener("beforeunload", segurar);
+    let ok = false; try { ok = await baixar(partes, rec.mimeType, g.desde); } catch (e) { console.error(e); } if (aoTerminar) try { aoTerminar(ok); } catch (e) {} // the page that asked may be gone
+  });
+  rec.start(1000); if (!gravacoes.size) addEventListener("beforeunload", segurar); gravacoes.add(g); return g;
+}
+async function baixar(partes, tipo, desde) {
+  if (!partes.length) return false;
+  const mp4 = tipo.includes("mp4"), d = new Date(desde), z = (n) => String(n).padStart(2, "0");
+  if (mp4) { // the header calls the video "avc3", which few players know; "avc1" is the same picture under the name they all know
+    const inicio = new Uint8Array(await new Blob(partes.slice(0, 3)).arrayBuffer()), eh = (k, nome) => [...nome].every((l, n) => inicio[k + n] === l.charCodeAt(0));
+    for (let k = 0; k < inicio.length - 4 && !eh(k, "mdat"); k++) if (eh(k, "avc3")) inicio[k + 3] = 49; // "1"
+    partes = [inicio, ...partes.slice(3)];
+  }
+  const url = URL.createObjectURL(new Blob(partes, { type: mp4 ? "video/mp4" : "video/webm" })), a = document.createElement("a");
+  a.href = url; a.download = `audiencia-${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}-${z(d.getHours())}h${z(d.getMinutes())}.${mp4 ? "mp4" : "webm"}`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 600000); return true;
+}
+const tempo = (g) => { const s = Math.floor((Date.now() - g.desde) / 1000), z = (n) => String(n).padStart(2, "0"); return (s >= 3600 ? Math.floor(s / 3600) + ":" : "") + z(Math.floor(s / 60) % 60) + ":" + z(s % 60); };
+function alternarGravacao() { // the broadcaster's own recording
+  const eu = t; if (!eu) return;
+  if (eu.gravacao) { eu.gravacao.parar(); return; }
+  try { eu.gravacao = gravar(eu.fluxo, () => { clearInterval(eu.relogio); eu.gravacao = null; mostrar(); }); eu.relogio = setInterval(mostrar, 1000); } catch (e) { console.error(e); }
+  mostrar();
+}
+
+// ---------- the small bar that stays on screen while broadcasting ----------
+let barra = null;
+// The bar has a strip of its own at the bottom: the page above it shrinks, so it never covers a button there.
+const vaga = new ResizeObserver(() => { if (barra) document.documentElement.style.setProperty("--vaga-transmissao", Math.ceil(barra.getBoundingClientRect().height) + 16 + "px"); });
+const assistindo = () => t ? [...t.pares.values()].filter((pc) => pc && pc.connectionState === "connected").length : 0;
+const clientes = () => t ? [...t.pares.values()].filter((pc) => pc && pc.cliente && pc.connectionState === "connected").length : 0;
+function montarBarra() {
+  barra = document.createElement("div"); barra.id = "barra-transmissao"; barra.setAttribute("role", "region"); barra.setAttribute("aria-label", "Transmissão da audiência");
+  barra.innerHTML = `<style>
+#barra-transmissao { position: fixed; right: 12px; bottom: 8px; z-index: 90; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border-radius: 12px; background: #1b2030; border: 1px solid #3a4360; color: #eef1f8; font: 500 14px/1.3 "IBM Plex Sans", system-ui, sans-serif; box-shadow: 0 14px 30px -14px rgba(0,0,0,.7); }
+@media (max-width: 900px) { #barra-transmissao { left: 12px; flex-wrap: wrap; } }
+#barra-transmissao i { width: 10px; height: 10px; border-radius: 50%; background: #ff4d4d; flex: none; }
+#barra-transmissao button { font: inherit; padding: 8px 12px; border-radius: 9px; border: 1px solid #465070; background: #2a3146; color: #eef1f8; cursor: pointer; }
+#barra-transmissao button.parar { background: #b3261e; border-color: #b3261e; font-weight: 600; }
+#barra-transmissao :focus-visible { outline: 2px solid #e3c35a; outline-offset: 2px; }
+.app { height: calc(100% - var(--vaga-transmissao, 0px)); }
+#quadro { box-sizing: border-box; max-height: calc(100vh - var(--vaga-transmissao, 0px)); max-height: calc(100dvh - var(--vaga-transmissao, 0px)); }
+</style><i></i><span class="txt" role="status"></span><button type="button" class="mic"></button><button type="button" class="gravar"></button><button type="button" class="cliente">Mostrar para o cliente</button><button type="button" class="parar">Parar transmissão</button>`;
+  barra.querySelector(".parar").addEventListener("click", parar);
+  barra.querySelector(".mic").addEventListener("click", () => { if (!t || !t.voz) return; t.micLigado = !t.micLigado; t.ganhoVoz.gain.value = t.micLigado ? 1 : 0; mostrar(); });
+  barra.querySelector(".cliente").addEventListener("click", abrirCodigo);
+  barra.querySelector(".gravar").addEventListener("click", alternarGravacao);
+  document.body.appendChild(barra); vaga.observe(barra);
+}
+function mostrar() {
+  if (!barra || !t) return; const n = assistindo();
+  barra.querySelector(".txt").textContent = "Transmitindo · " + (n === 0 ? "ninguém assistindo" : n === 1 ? "1 pessoa assistindo" : n + " pessoas assistindo") + (clientes() ? " (" + (clientes() === 1 ? "1 cliente" : clientes() + " clientes") + ")" : "");
+  const m = barra.querySelector(".mic"); m.hidden = !t.voz; m.style.display = t.voz ? "" : "none"; m.textContent = t.micLigado ? "Desligar meu microfone" : "Ligar meu microfone";
+  const g = barra.querySelector(".gravar"); g.style.display = formato() ? "" : "none"; g.textContent = t.gravacao ? "Parar gravação " + tempo(t.gravacao) : "Gravar";
+}
+
+// ---------- the client watches on the phone ----------
+// A six-digit code that only works for this broadcast and dies with it.
+async function abrirCodigo() {
+  const eu = t; if (!eu) return;
+  if (!eu.codigo) {
+    const n = String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000);
+    try { await setDoc(doc(fs, "codigos", n), { escritorio: window.sistemaEscritorio.id, nome: window.sistemaEscritorio.nome, dono: eu.uid, sessao: eu.sessao, em: Date.now() }); eu.codigo = n; } catch (e) { console.error(e); window.sistemaRecado("Não consegui criar o código. Tente de novo."); return; }
+  }
+  if (t === eu) window.sistemaCodigo(eu.codigo);
+}
+
+window.escritorioTransmissao = { iniciar, parar, abrirCodigo, ativa: () => !!t, imagem: () => (t ? t.tela.getVideoTracks()[0] : null),
+  podeGravar: () => !!formato(), gravar, tempo, alternarGravacao, minhaGravacao: () => t && t.gravacao };

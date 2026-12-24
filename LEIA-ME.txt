@@ -1,0 +1,6 @@
+SISTEMA DE TESTE
+
+Abra o endereço do site e clique em Assinar.
+Meu painel: coloque dono.html no fim do endereço.
+Tudo fica guardado só no navegador de quem está testando.
+Não coloque dados de clientes de verdade.

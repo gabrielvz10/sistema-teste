@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-BR" data-tema="escuro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Escritório Completo</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b1020'/%3E%3Cpath d='M9 8h14M9 16h11M9 24h14M9 8v16' stroke='%23d6b450' stroke-width='3.4' fill='none'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="app.css">
+<script>try { document.documentElement.setAttribute("data-tema", localStorage.getItem("st-escritorio-tema") || "escuro"); } catch (e) {}</script>
+</head>
+<body>
+<main class="porta" id="porta"></main>
+<div class="app" id="app" hidden>
+  <aside class="side" id="side">
+    <div class="marca" id="marca"></div>
+    <nav class="grupo" id="menu-ferramentas" aria-label="Escritório"></nav>
+    <nav class="grupo" id="menu-admin" aria-label="Administração"></nav>
+    <button class="item" id="mais" type="button" aria-expanded="false"></button>
+    <div class="rodape">
+      <div class="user"><div class="av" id="av"></div><div><b id="nome-user"></b><small id="email-user"></small></div></div>
+      <div class="acoes"><button type="button" id="btn-tema"></button><button type="button" id="btn-sair">Sair</button></div>
+      <p class="teste">Versão de teste. Tudo fica guardado só neste navegador.</p>
+    </div>
+  </aside>
+  <main class="palco" id="palco"><div class="faixa" id="faixa" role="status" hidden></div><div id="pagina" hidden></div><iframe id="quadro" title="Ferramenta" src="about:blank" allow="display-capture; microphone; fullscreen; clipboard-write; autoplay"></iframe></main>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

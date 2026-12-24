@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Audiências ao vivo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="estilo.css">
+<link rel="stylesheet" href="../tema.css">
+<script src="../nuvem/acesso.js"></script>
+<script>
+(function () {
+  var t = "escuro"; try { t = localStorage.getItem("st-escritorio-tema") || "escuro"; } catch (e) {}
+  document.documentElement.setAttribute("data-tema", t); document.documentElement.setAttribute("data-embutido", "");
+})();
+</script>
+<style>
+/* The simple mode: one screen to broadcast, watch and record. No 3D. */
+html, body { height: 100%; } body { margin: 0; overflow: auto; background: var(--bg); color: var(--ink); font-family: "IBM Plex Sans", system-ui, sans-serif; }
+.wrap { min-height: 100%; box-sizing: border-box; padding: 26px 28px; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 20px; max-width: 1500px; margin: 0 auto; }
+.topo { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between; } .topo h1 { margin: 0; font: 600 26px/1.2 "Sora", sans-serif; letter-spacing: -.01em; } .topo p { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
+.bt { font: 600 15px/1.2 "IBM Plex Sans", sans-serif; min-height: 44px; padding: 10px 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; } .bt:hover { border-color: var(--muted); } .bt.principal { background: var(--accent); border-color: var(--accent); color: var(--surface); } .bt.gravando { background: #b3261e; border-color: #b3261e; color: #fff; }
+.bt:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.corpo { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 20px; align-items: start; }
+.sala { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.tela { position: relative; background: #05080f; aspect-ratio: 16/9; max-height: calc(100vh - 215px); width: 100%; display: grid; place-items: center; } .tela video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.vazio { position: relative; text-align: center; padding: 24px; color: #dfe6f5; max-width: 44ch; } .vazio b { display: block; font: 600 20px/1.3 "Sora", sans-serif; margin-bottom: 8px; } .vazio p { margin: 0 0 16px; color: #a9b4cc; line-height: 1.5; }
+.tela:fullscreen { max-height: none; aspect-ratio: auto; }
+.pe { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 14px 16px; } .pe .quem-e { flex: 1; min-width: 200px; font-weight: 600; display: flex; gap: 9px; align-items: center; } .pe i { width: 10px; height: 10px; border-radius: 50%; background: #ff4d4d; flex: none; }
+.lado { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; } .lado h2 { margin: 0 0 12px; font: 600 16px/1.3 "Sora", sans-serif; } .lado ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 11px; } .lado li { display: flex; gap: 10px; align-items: center; font-weight: 500; } .lado li span { color: var(--muted); font-weight: 400; } .bola { width: 30px; height: 30px; border-radius: 50%; background: #3b5bab; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 14px; flex: none; }
+.cliente { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 16px; } .cliente p { margin: 0 0 12px; color: var(--muted); font-size: 14.5px; line-height: 1.45; } .cliente .bt { width: 100%; }
+#quem, #dica, #sentado, #gravando { display: none !important; } [hidden] { display: none !important; }
+@media (max-width: 860px) { .wrap { padding: 16px 14px 24px; grid-template-rows: auto auto; align-content: start; } .corpo { grid-template-columns: minmax(0, 1fr); } .topo .bt { width: 100%; } .pe .bt { flex: 1; } .pe .quem-e { flex-basis: 100%; } .tela { max-height: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="topo"><div><h1>Audiências ao vivo</h1><p id="sub"></p></div><button type="button" class="bt principal" id="b-transmitir">Transmitir audiência</button></header>
+  <div class="corpo">
+    <section class="sala">
+      <div class="tela" id="tela"><video id="video" playsinline autoplay muted></video><div class="vazio" id="vazio" role="status"><b id="v-titulo"></b><p id="v-texto"></p><button type="button" class="bt" id="b-denovo" hidden>Tentar de novo</button></div></div>
+      <div class="pe" id="pe" hidden><span class="quem-e"><i></i><span id="quem-e"></span></span><button type="button" class="bt" id="b-gravar">Gravar</button><button type="button" class="bt" id="b-som">Ligar som</button><button type="button" class="bt" id="b-cheia">Tela cheia</button></div>
+    </section>
+    <aside class="lado"><h2>Na sala agora</h2><ul id="lista"></ul>
+      <div class="cliente" id="cliente" hidden><p>O cliente pode assistir pelo celular, só com um código.</p><button type="button" class="bt" id="b-codigo">Enviar código</button></div></aside>
+  </div>
+</div>
+<script type="module">
+import { $, el, estado, online, montarInterface, conectar } from "./comum.js";
+import { ligarTelao, clicarTelao, alternarGravacao, situacaoDoVideo, transmitindo } from "./telao.js";
+const pode = window.Acesso.nivel("virtual") >= 2, v = $("video"); let som = false;
+montarInterface("");
+$("sub").textContent = pode ? "Uma pessoa transmite a tela. A equipe assiste daqui." : "Quando alguém transmitir, a imagem aparece aqui sozinha.";
+$("b-transmitir").hidden = !pode;
+$("b-transmitir").addEventListener("click", () => { if (transmitindo()) window.top.escritorioTransmissao.parar(); else clicarTelao(); });
+$("b-gravar").addEventListener("click", alternarGravacao);
+$("b-som").addEventListener("click", () => { som = !som; v.muted = !som; v.play().catch(() => {}); ver(); });
+$("b-cheia").addEventListener("click", () => { if (document.fullscreenElement) document.exitFullscreen(); else if ($("tela").requestFullscreen) $("tela").requestFullscreen().catch(() => {}); else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen(); });
+$("b-denovo").addEventListener("click", () => $("assistir-denovo").click());
+$("b-codigo").addEventListener("click", () => window.top.escritorioTransmissao.abrirCodigo());
+ligarTelao({ naSala: () => true, irParaCadeira() {}, levantar() {}, pintar() {}, video() {} });
+conectar({ aoEntrar() {}, aoOutro() {}, aoSumir() {}, visual() {} });
+let tentouSom = "";
+function ver() {
+  const s = situacaoDoVideo(), minha = transmitindo(), tem = minha ? s.propria : !!s.vivo && s.ligado;
+  if (v.srcObject !== s.fluxo) v.srcObject = s.fluxo;
+  if (tem && !minha && tentouSom !== s.vivo.sessao) { tentouSom = s.vivo.sessao; v.muted = false; v.play().then(() => { som = true; }, () => { som = false; v.muted = true; v.play().catch(() => {}); }); } // the browser may ask for a click first
+  if (minha) { v.muted = true; som = false; } if (tem && v.paused) v.play().catch(() => {});
+  v.style.visibility = tem ? "" : "hidden"; $("vazio").hidden = tem; $("pe").hidden = !(minha || s.vivo);
+  $("v-titulo").textContent = s.vivo || minha ? (s.denovo ? "Sem imagem" : "Conectando…") : "Nenhuma audiência agora";
+  $("v-texto").textContent = s.vivo ? s.mensagem : pode ? "Entre na audiência pelo Zoom, Teams ou Meet e clique em Transmitir audiência." : "Pode deixar esta tela aberta. Ela começa sozinha.";
+  $("b-denovo").hidden = !s.denovo;
+  $("quem-e").textContent = minha ? "Você está transmitindo" : s.vivo ? s.vivo.nome + " está transmitindo" : "";
+  const g = $("b-gravar"); g.hidden = !s.podeGravar || !tem; g.textContent = s.gravando ? "Parar gravação " + s.tempo(s.gravando) : "Gravar"; g.classList.toggle("gravando", !!s.gravando);
+  $("b-som").hidden = minha || !tem; $("b-som").textContent = som ? "Desligar som" : "Ligar som"; $("b-cheia").hidden = !tem;
+  $("b-transmitir").textContent = minha ? "Parar transmissão" : "Transmitir audiência"; $("b-transmitir").disabled = !!s.vivo && !minha; $("cliente").hidden = !minha;
+  if (estado.usuario && estado.eu) {
+    const gente = [[estado.usuario.uid, estado.eu.nome + " (você)"], ...[...estado.outros].filter(([, d]) => online(d)).map(([u, d]) => [u, d.nome])];
+    const nova = gente.map((x) => x.join()).join() + (s.vivo ? s.vivo.uid : ""); if (nova !== ver.antes) { ver.antes = nova; $("lista").replaceChildren(...gente.map(([u, n]) => { const li = el("li"), t = el("div", null, n); if (s.vivo && s.vivo.uid === u) t.append(el("span", null, " transmitindo")); li.append(el("div", "bola", n[0].toUpperCase()), t); return li; })); }
+  }
+}
+ver(); setInterval(ver, 400);
+</script>
+</body>
+</html>
