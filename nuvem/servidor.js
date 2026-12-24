@@ -10,7 +10,7 @@ async function meuEscritorio() { const u = eu(), a = u && await ler("acessos/" +
 export async function contratar({ escritorio, nome, telefone, cidade, uf, forma }) {
   const u = eu(); if (!u) erro("Entre primeiro."); if (await ler("acessos/" + u.email)) erro("Este e-mail já está em um escritório.");
   const id = "e" + crypto.randomUUID().replace(/-/g, "").slice(0, 18), h = hoje();
-  await gravar("escritorios/" + id, { nome: escritorio, dono: u.email, cidade, uf, logo: "", modoVirtual: "", telefone: "", email: u.email, endereco: "", pix: null, advogados: [], criadoEm: new Date().toISOString() });
+  await gravar("escritorios/" + id, { nome: escritorio, dono: u.email, cidade, uf, logo: "", modoVirtual: "", telefone: "", email: u.email, pix: null, advogados: [], criadoEm: new Date().toISOString() });
   await gravar("assinaturas/" + id, { telefone: foneBr(telefone || ""), forma, dia: Number(h.slice(8)), desde: h, proxima: maisUmMes(h), cancelada: false, travada: false, recusado: false, pagamentos: [{ em: h, valor: PRECO, forma }] });
   await gravar("acessos/" + u.email, { email: u.email, nome, escritorio: id, papel: "dono", pode: {}, entrou: new Date().toISOString(), criadoEm: new Date().toISOString() });
 }

@@ -42,7 +42,7 @@ const PAGINAS = [
 ].map(([id, nome, d]) => ({ id, nome, d }));
 const FUNCOES = [
   ["advogado", "Advogado(a)", { virtual: 2, agenda: 2, custodias: 2, cobrancas: 2, raiox: 2, documentos: 2, pix: 2, pdf: 2 }],
-  ["secretaria", "Secretaria", { virtual: 1, agenda: 2, custodias: 2, cobrancas: 2, raiox: 0, documentos: 2, pix: 2, pdf: 2 }],
+  ["assistente", "Assistente", { virtual: 1, agenda: 2, custodias: 2, cobrancas: 2, raiox: 0, documentos: 2, pix: 2, pdf: 2 }],
   ["estagio", "Estagiário(a)", { virtual: 1, agenda: 1, custodias: 1, cobrancas: 0, raiox: 2, documentos: 2, pix: 0, pdf: 2 }],
 ];
 
@@ -151,9 +151,9 @@ function telaContratar() {
 }
 const formas = (nome, atual) => [["cartao", "Cartão de crédito", "Cobra sozinho todo mês."], ["pix", "Pix", "Todo mês aparece um código novo para pagar."]].map(([v, t, s]) => el("label.opcao", el("input", { type: "radio", name: nome, value: v, checked: v === atual }), el("span", el("b", t), el("small", s))));
 function telaPagar(d) {
-  const er = erroBox(), ir = el("button.prim", { type: "submit" }, "Pagar R$ 200,00 (teste)");
-  porta(el("form.cartao.largo", { onsubmit: async (e) => { e.preventDefault(); const forma = new FormData(e.target).get("forma"); ir.disabled = true; ir.textContent = "Confirmando o pagamento…"; await new Promise((ok) => setTimeout(ok, 900)); try { url.delete("assinar"); history.replaceState(null, "", location.pathname); aberto = ""; await servidor.contratar({ ...d, forma }); recado("Pagamento confirmado. O escritório está aberto."); } catch (x) { mostrarErro(er, x.message); ir.disabled = false; ir.textContent = "Pagar R$ 200,00 (teste)"; } } },
-    el("p.produto", "Passo 2 de 2"), el("h1", "Pagamento"), el("p.dica", "Todas as ferramentas, para toda a equipe. Cancele quando quiser."), el("div.total", el("span", d.escritorio), el("b", "R$ 200,00 por mês")), el("div.pilha", formas("forma", "cartao")),
+  const er = erroBox(), ir = el("button.prim", { type: "submit" }, "Pagar " + real(PRECO) + " (teste)");
+  porta(el("form.cartao.largo", { onsubmit: async (e) => { e.preventDefault(); const forma = new FormData(e.target).get("forma"); ir.disabled = true; ir.textContent = "Confirmando o pagamento…"; await new Promise((ok) => setTimeout(ok, 900)); try { url.delete("assinar"); history.replaceState(null, "", location.pathname); aberto = ""; await servidor.contratar({ ...d, forma }); recado("Pagamento confirmado. O escritório está aberto."); } catch (x) { mostrarErro(er, x.message); ir.disabled = false; ir.textContent = "Pagar " + real(PRECO) + " (teste)"; } } },
+    el("p.produto", "Passo 2 de 2"), el("h1", "Pagamento"), el("p.dica", "Todas as ferramentas, para toda a equipe. Cancele quando quiser."), el("div.total", el("span", d.escritorio), el("b", real(PRECO) + " por mês")), el("div.pilha", formas("forma", "cartao")),
     el("p.dica", "Teste: nenhum dinheiro é cobrado e nenhum cartão é pedido. No sistema pronto, aqui abre a página segura do banco."), er, el("div.acoes", ir, el("button", { onclick: telaContratar }, "Voltar"))));
 }
 
@@ -183,13 +183,13 @@ function convite(p) {
 }
 function editarPessoa(p) {
   const nome = el("input", { value: p ? p.nome : "", placeholder: "Ex.: Bruno Lima" }), email = el("input", { type: "email", value: p ? p.email : "", disabled: !!p, placeholder: "Ex.: bruno@gmail.com" }), er = erroBox();
-  let func = p ? (p.papel === "admin" ? "admin" : p.funcao || "proprio") : "advogado", pode = { ...(p && p.papel !== "admin" ? p.pode : FUNCOES[0][2]) };
-  const lista = el("div"), sel = el("select", { onchange: () => { func = sel.value; const f = FUNCOES.find((x) => x[0] === func); if (f) pode = { ...f[2] }; pintar(); } }, FUNCOES.map(([v, t]) => el("option", { value: v }, t)), el("option", { value: "admin" }, "Administrador(a) do escritório"), el("option", { value: "proprio" }, "Escolher uma por uma")); sel.value = func;
-  const pintar = () => lista.replaceChildren(...(func === "admin" ? [el("p.dica", "Pode usar tudo, mexer na equipe e nos ajustes. Só não mexe na assinatura.")] : TOOLS.map((t) => el("div.perm", el("span", t.nome), el("div.seg", { role: "radiogroup", ariaLabel: t.nome }, t.niveis.map((n, i) => n && el("label", el("input", { type: "radio", name: "p-" + t.id, checked: (pode[t.id] || 0) === i, onchange: () => { pode[t.id] = i; func = sel.value = "proprio"; } }), n)))))));
+  let func = p && p.funcao === "secretaria" ? "assistente" : p && FUNCOES.some((x) => x[0] === p.funcao) ? p.funcao : "advogado", pode = { ...(p && p.papel !== "admin" ? p.pode : FUNCOES[0][2]) };
+  const lista = el("div"), sel = el("select", { onchange: () => { func = sel.value; const f = FUNCOES.find((x) => x[0] === func); if (f) pode = { ...f[2] }; pintar(); } }, FUNCOES.map(([v, t]) => el("option", { value: v }, t))); sel.value = func;
+  const pintar = () => lista.replaceChildren(...(TOOLS.map((t) => el("div.perm", el("span", t.nome), el("div.seg", { role: "radiogroup", ariaLabel: t.nome }, t.niveis.map((n, i) => n && el("label", el("input", { type: "radio", name: "p-" + t.id, checked: (pode[t.id] || 0) === i, onchange: () => { pode[t.id] = i; } }), n)))))));
   pintar(); const salvar = el("button.prim", { type: "submit" }, p ? "Salvar" : "Adicionar à equipe");
   const d = dialogo(el("form", { noValidate: true, onsubmit: async (e) => {
     e.preventDefault(); const em = email.value.trim().toLowerCase(); if (!nome.value.trim()) return mostrarErro(er, "Escreva o nome da pessoa.", nome); if (!emailOk(em)) return mostrarErro(er, "Escreva o e-mail completo. Exemplo: bruno@gmail.com", email); if (!p && equipe.some((x) => x.email === em)) return mostrarErro(er, "Este e-mail já está na equipe.", email);
-    const novo = { ...(p || { criadoEm: new Date().toISOString(), entrou: "" }), email: em, nome: nome.value.trim(), escritorio: esc.id, papel: func === "admin" ? "admin" : "equipe", funcao: func, pode: func === "admin" ? {} : pode }; salvar.disabled = true;
+    const novo = { ...(p || { criadoEm: new Date().toISOString(), entrou: "" }), email: em, nome: nome.value.trim(), escritorio: esc.id, papel: "equipe", funcao: func, pode }; salvar.disabled = true;
     try { await setDoc(doc(fs, "acessos", em), novo); d.close(); if (p) recado("Mudanças salvas. Já estão valendo."); else convite(novo); } catch (x) { salvar.disabled = false; mostrarErro(er, x.code === "permission-denied" && !p ? "Este e-mail já está em outro escritório. Use outro e-mail." : "Não consegui salvar. Tente de novo."); }
   } }, el("h2", p ? "Mudar " + p.nome : "Adicionar pessoa"), el("div.linha", campo("Nome", nome), campo("E-mail do Google", email)), campo("O que essa pessoa faz", sel), lista, er,
     el("div.acoes", salvar, el("button", { onclick: () => d.close() }, "Cancelar"), p && el("button.perigo", { onclick: (e) => { const b = e.target; if (b.dataset.certeza) return Promise.all([deleteDoc(doc(fs, "acessos", p.email)), ...(p.uid ? ["escritorio-virtual", "escritorio-virtual-fotos"].map((k) => deleteDoc(doc(fs, k, p.uid))) : [])]).then(() => { d.close(); recado(p.nome + " não entra mais no escritório."); }, falhou); b.dataset.certeza = 1; b.textContent = "Sim, tirar " + p.nome.split(" ")[0] + " da equipe"; } }, "Tirar da equipe"))));
@@ -200,13 +200,13 @@ const guardar = (dados, m) => updateDoc(doc(fs, "escritorios", esc.id), dados).t
 function lerLogo(f) { return new Promise((ok, erro) => { const i = new Image(), u = URL.createObjectURL(f); i.onerror = () => erro(new Error("imagem")); i.onload = () => { const e = Math.min(1, 900 / i.naturalWidth, 600 / i.naturalHeight), c = el("canvas"); c.width = Math.round(i.naturalWidth * e); c.height = Math.round(i.naturalHeight * e); c.getContext("2d").drawImage(i, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL("image/png")); }; i.src = u; }); }
 let atualizarAjustes = () => {};
 function pgAjustes() {
-  const c = (k, o) => el("input", { value: esc[k] || "", ...o }), nome = c("nome"), cidade = c("cidade"), uf = seletorUf(esc.uf), tel = c("telefone", { inputMode: "tel", placeholder: "(27) 99999-9999" }), mail = c("email", { type: "email" }), end = c("endereco", { placeholder: "Rua, número, sala, bairro" });
+  const c = (k, o) => el("input", { value: esc[k] || "", ...o }), nome = c("nome"), cidade = c("cidade"), uf = seletorUf(esc.uf), tel = c("telefone", { inputMode: "tel", placeholder: "(27) 99999-9999" }), mail = c("email", { type: "email" });
   const arq = el("input", { type: "file", accept: "image/*", hidden: true, onchange: async () => { const f = arq.files[0]; arq.value = ""; if (!f) return; try { guardar({ logo: await lerLogo(f) }, "Logo trocada."); } catch (e) { recado("Não consegui abrir essa imagem. Tente PNG ou JPG."); } } });
   const logos = el("div.acoes", { style: "align-items:center" }), pintarLogo = () => logos.replaceChildren(el("div.logo-atual", esc.logo ? el("img", { src: esc.logo, alt: "Logo atual" }) : "Sem logo"), el("button", { onclick: () => arq.click() }, esc.logo ? "Trocar a logo" : "Colocar a logo"), esc.logo ? el("button.perigo", { onclick: () => guardar({ logo: "" }, "Logo tirada.") }, "Tirar a logo") : "");
-  const f1 = el("form.bloco", { noValidate: true, onsubmit: (e) => { e.preventDefault(); if (!nome.value.trim()) { recado("Escreva o nome do escritório."); nome.focus(); return; } document.activeElement.blur(); guardar({ nome: nome.value.trim(), cidade: cidade.value.trim(), uf: uf.value, telefone: tel.value.trim(), email: mail.value.trim(), endereco: end.value.trim() }); } },
+  const f1 = el("form.bloco", { noValidate: true, onsubmit: (e) => { e.preventDefault(); if (!nome.value.trim()) { recado("Escreva o nome do escritório."); nome.focus(); return; } document.activeElement.blur(); guardar({ nome: nome.value.trim(), cidade: cidade.value.trim(), uf: uf.value, telefone: tel.value.trim(), email: mail.value.trim() }); } },
     el("h2", "Dados do escritório"), el("p.dica", "Aparecem no menu e nos documentos."),
     logos, arq,
-    campo("Nome do escritório", nome), el("div.linha", campo("Cidade", cidade), campo("Estado", uf)), el("div.linha", campo("Telefone", tel), campo("E-mail", mail)), campo("Endereço", end), el("div", el("button.prim", { type: "submit" }, "Salvar dados")));
+    campo("Nome do escritório", nome), el("div.linha", campo("Cidade", cidade), campo("Estado", uf)), el("div.linha", campo("Telefone", tel), campo("E-mail", mail)), el("div", el("button.prim", { type: "submit" }, "Salvar dados")));
 
   const linhas = el("div.pilha"), er2 = erroBox();
   const linhaAdv = (a = {}) => { const n = el("input", { value: a.nome || "", placeholder: "Ex.: Dra. Ana Martins" }), num = el("input", { value: a.num || "", placeholder: "00.000" }), u = seletorUf(a.uf || esc.uf), g = el("select", el("option", { value: "f" }, "Advogada"), el("option", { value: "m" }, "Advogado")), x = el("input", { value: a.extra || "", placeholder: "Ex.: brasileira, solteira, CPF 000.000.000-00" }); g.value = a.genero || "f";
@@ -249,7 +249,7 @@ function pgSuporte() {
   const oi = "Olá! Sou " + eu.nome + ", do escritório " + esc.nome + ". Preciso de ajuda com o sistema.", s = SUPORTE;
   const linha = (t, v, a, c) => el("div.canal", el("div", el("h2", t), el("p", v)), el("div.acoes", a, el("button", { onclick: () => copiar(v, c) }, "Copiar")));
   return [cabeca("Suporte", "Precisa de ajuda com o sistema? Fale com a gente."),
-    el("div.bloco", linha("WhatsApp", s.whatsapp, el("a.bt.prim", { href: zap(s.whatsapp, oi), target: "_blank", rel: "noopener" }, "Abrir conversa"), "Número copiado."),
+    el("div.bloco", !s.whatsapp ? el("div.canal", el("div", el("h2", "WhatsApp"), el("p", "O número do suporte ainda não foi colocado."))) : linha("WhatsApp", s.whatsapp, el("a.bt.prim", { href: zap(s.whatsapp, oi), target: "_blank", rel: "noopener" }, "Abrir conversa"), "Número copiado."),
       linha("E-mail", s.email, el("a.bt", { href: "mailto:" + s.email + "?subject=" + encodeURIComponent("Ajuda: " + esc.nome) + "&body=" + encodeURIComponent(oi) }, "Escrever e-mail"), "E-mail copiado."))];
 }
 const pgBloqueado = () => [cabeca("O escritório está fechado no momento", "Fale com quem administra o escritório. Assim que a assinatura for resolvida, esta tela abre sozinha. Nada foi apagado.")];

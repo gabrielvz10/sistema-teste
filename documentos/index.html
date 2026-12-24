@@ -502,11 +502,11 @@ function validarTudo() {
 
 // ---------- values for the document ----------
 // What comes from Ajustes. A field nobody filled in stays empty, and the document says what is missing before downloading.
-const FALTA = { escritorio_telefone: "o telefone do escritório", escritorio_email: "o e-mail do escritório", escritorio_endereco: "o endereço do escritório", pix_chave: "o Pix que recebe" };
+const FALTA = { escritorio_telefone: "o telefone do escritório", escritorio_email: "o e-mail do escritório", pix_chave: "o Pix que recebe" };
 function doEscritorio(e) {
   const f = e.genero === "f", g = (m, x) => (f ? x : m);
   return { advogado_nome: e.nome, advogado_dados: e.extra ? ", " + e.extra : "\u200b", oab_uf: e.uf, oab_num: e.num, local: e.local,
-    escritorio_nome: E.nome, escritorio_telefone: E.telefone, escritorio_email: E.email, escritorio_endereco: E.endereco, pix_chave: (E.pix || {}).chave,
+    escritorio_nome: E.nome, escritorio_telefone: E.telefone, escritorio_email: E.email, pix_chave: (E.pix || {}).chave,
     V_CONTRATADO: g("CONTRATADO", "CONTRATADA"), v_o: g("o", "a"), V_O: g("O", "A"), v_ao: g("ao", "à"), v_advogado: g("advogado", "advogada"), v_inscrito: g("inscrito", "inscrita"), v_patrono: g("patrono", "patrona"), v_este: g("este", "esta"), V_Este: g("Este", "Esta") };
 }
 function dadosDoDocumento() {
@@ -593,7 +593,7 @@ function baixar(blob, nome) {
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nome;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 20000);
 }
-const timbre = { nome: E.nome, rodape: [E.endereco, [E.cidade, E.uf].filter(Boolean).join("/"), E.telefone, E.email].filter(Boolean).join("  |  "), logo: E.logo };
+const timbre = { nome: E.nome, rodape: [[E.cidade, E.uf].filter(Boolean).join("/"), E.telefone, E.email].filter(Boolean).join("  |  "), logo: E.logo };
 if (E.logo) { const i = new Image(); i.onload = () => { timbre.larg = i.naturalWidth; timbre.alt = i.naturalHeight; }; i.src = E.logo; }
 async function gerar(tipo) {
   const msg = $("acoes-msg");
@@ -633,7 +633,7 @@ $("btn-word").addEventListener("click", () => gerar("word"));
 document.addEventListener("click", (e) => { if (!e.target.closest("#menu")) $("menu").open = false; });
 
 // ---------- the office writes its own text ----------
-const ROT = { data_extenso: "Data", local: "Cidade", pagamento: "Forma de pagamento", advogado_nome: "Quem assina", oab_num: "Nº da OAB", oab_uf: "UF da OAB", escritorio_telefone: "Telefone do escritório", escritorio_email: "E-mail do escritório", escritorio_endereco: "Endereço do escritório", escritorio_nome: "Nome do escritório", pix_chave: "Chave Pix" };
+const ROT = { data_extenso: "Data", local: "Cidade", pagamento: "Forma de pagamento", advogado_nome: "Quem assina", oab_num: "Nº da OAB", oab_uf: "UF da OAB", escritorio_telefone: "Telefone do escritório", escritorio_email: "E-mail do escritório", escritorio_nome: "Nome do escritório", pix_chave: "Chave Pix" };
 function camposDoModelo() { const l = []; atual.modelo.grupos.forEach(([, cs]) => cs.forEach((c) => { if (c.tipo !== "genero" && c.id !== "data" && c.id !== "valor") l.push([c.tipo === "nomes" ? "{#" + c.id + "}{nome}{sep}{/" + c.id + "}" : "{" + c.id + "}", c.rotulo.replace("Nome completo", "Nome").replace(/ \(R\$\)/, "")]); })); return l.concat(Object.entries(ROT).filter(([k]) => k !== "pagamento").map(([k, r]) => ["{" + k + "}", r])); }
 $("btn-texto").addEventListener("click", () => {
   $("t-texto").value = textoDe(atual.modelo.id); $("t-erro").hidden = true; $("t-original").hidden = !meusTextos[atual.modelo.id];
