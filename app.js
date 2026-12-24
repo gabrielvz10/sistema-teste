@@ -5,6 +5,7 @@ import { nivel, ehAdmin } from "./nuvem/regras.js";
 import { situacao, PRECO, SUPORTE, dataBr, hoje, zap, foneOk } from "./nuvem/plano.js";
 import * as servidor from "./nuvem/servidor.js";
 import * as banco from "./nuvem/banco.js";
+import { criarAvisos, SINO } from "./avisos.js";
 
 const $ = (id) => document.getElementById(id), auth = getAuth(), fs = {};
 const real = (v) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -37,7 +38,7 @@ const TOOLS = [
   ["pdf", "Gerar PDF", '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>', USA],
 ].map(([id, nome, d, niveis]) => ({ id, nome, d, niveis }));
 const PAGINAS = [
-  ["comeco", "Primeiros passos", '<path d="M4 12l5 5L20 6"/>'], ["equipe", "Equipe", '<circle cx="9" cy="8" r="3.2"/><path d="M3 20v-1a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v1M17 8v6M20 11h-6"/>'],
+  ["avisos", "Avisos", SINO], ["comeco", "Primeiros passos", '<path d="M4 12l5 5L20 6"/>'], ["equipe", "Equipe", '<circle cx="9" cy="8" r="3.2"/><path d="M3 20v-1a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v1M17 8v6M20 11h-6"/>'],
   ["ajustes", "Ajustes", '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'], ["assinatura", "Assinatura", '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M14 15h3"/>'],
   ["suporte", "Suporte", '<path d="M4 13a8 8 0 0 1 16 0"/><rect x="3" y="13" width="4" height="6" rx="1.5"/><rect x="17" y="13" width="4" height="6" rx="1.5"/><path d="M19 19a4 4 0 0 1-4 3h-2"/>'],
 ].map(([id, nome, d]) => ({ id, nome, d }));
@@ -48,8 +49,9 @@ const FUNCOES = [
 ];
 
 // ---------- who is here ----------
+const avisos = criarAvisos({ el, svg, recado, dialogo: (m) => dialogo(m), cabeca: (...a) => cabeca(...a), campo, erroBox, mostrarErro, guardar: (d) => guardar(d), estado: () => ({ eu, esc, equipe }) });
 let eu = null, esc = null, ass = null, equipe = [], prazos = [], soltarPrazos = null, aberto = "", parar = [];
-const soltar = () => { parar.forEach((f) => f()); parar = []; if (soltarPrazos) soltarPrazos(); soltarPrazos = null; prazos = []; };
+const soltar = () => { parar.forEach((f) => f()); parar = []; if (soltarPrazos) soltarPrazos(); soltarPrazos = null; prazos = []; avisos.soltar(); };
 const falhou = (e) => { console.error(e); recado(e && e.code === "permission-denied" ? "Você não tem permissão para mudar isso." : "Não consegui salvar. Tente de novo."); };
 onAuthStateChanged(auth, (u) => {
   soltar(); eu = esc = ass = null; equipe = [];
@@ -73,9 +75,10 @@ function pronto() {
   window.sistemaEscritorio = { id: esc.id, nome: esc.nome };
   sessionStorage.setItem("sistema-acesso", JSON.stringify({ nome: eu.nome, papel: eu.papel, pode: eu.pode, escritorio: esc, equipe: equipe.map((p) => p.nome.replace(/^dra?\.?\s+/i, "").split(" ")[0]).filter((n, i, l) => l.indexOf(n) === i) }));
   $("porta").hidden = true; $("app").hidden = false;
-  const s = situacao(ass); olharPrazos(s); menu(s); faixa(s);
+  const s = situacao(ass); olharPrazos(s); menu(s); faixa(s); if (s.liberado) avisos.seguir();
   const nova = JSON.stringify([eu.papel, eu.pode, s.liberado, esc.modoVirtual]), mudou = chave && nova !== chave; chave = nova;
   if (!aberto) abrir(location.hash.slice(1) || ((ehAdmin(eu) && !esc.comecou) ? "comeco" : "")); else if (mudou) { if (!PAGINAS.some((p) => p.id === aberto)) $("quadro").src = "about:blank"; abrir(aberto, true); }
+  else if (aberto === "avisos") avisos.atualizar();
   else if (aberto === "ajustes") atualizarAjustes(); // never redrawn whole: it would throw away what is being typed
   else if (PAGINAS.some((p) => p.id === aberto) && !document.activeElement.closest("#pagina form") && !document.querySelector("dialog[open]")) desenhar();
 }
@@ -86,11 +89,11 @@ function olharPrazos(s) {
   soltarPrazos = onSnapshot(collection(fs, "prazos"), (x) => { prazos = x.docs.map((d) => d.data()).filter((p) => p.dia && !p.cumprido); if (eu && ass) { menu(situacao(ass)); faixa(situacao(ass)); } }, console.error);
 }
 const urgentes = () => [prazos.filter((p) => p.dia < hoje()).length, prazos.filter((p) => p.dia === hoje()).length];
-const podeAbrir = (id) => TOOLS.some((t) => t.id === id) ? nivel(eu, id) > 0 : id === "suporte" ? true : id === "assinatura" ? eu.papel === "dono" : PAGINAS.some((p) => p.id === id) && ehAdmin(eu);
+const podeAbrir = (id) => TOOLS.some((t) => t.id === id) ? nivel(eu, id) > 0 : id === "suporte" ? true : id === "avisos" ? ["prazos", "custodias", "cobrancas"].some((f) => nivel(eu, f) > 0) : id === "assinatura" ? eu.papel === "dono" : PAGINAS.some((p) => p.id === id) && ehAdmin(eu);
 function menu(s) {
   const m = $("marca"); m.replaceChildren(esc.logo ? el("img", { src: esc.logo, alt: esc.nome }) : el("b", esc.nome));
   const urg = urgentes().reduce((a, b) => a + b, 0), botao = (x) => el("button.item", { onclick: () => abrir(x.id), "data-app": x.id }, svg(x.d), el("span", x.nome), x.id === "prazos" && urg > 0 && el("i.conta", { ariaLabel: urg + (urg === 1 ? " prazo urgente" : " prazos urgentes") }, String(urg)));
-  const fs1 = s.liberado ? TOOLS.filter((t) => podeAbrir(t.id)).map(botao) : [], as = PAGINAS.filter((p) => podeAbrir(p.id) && p.id !== "suporte" && (s.liberado || p.id === "assinatura") && !(p.id === "comeco" && esc.comecou)).map(botao);
+  const fs1 = s.liberado ? [...TOOLS, PAGINAS.find((p) => p.id === "avisos")].filter((t) => podeAbrir(t.id)).map(botao) : [], as = PAGINAS.filter((p) => podeAbrir(p.id) && p.id !== "suporte" && p.id !== "avisos" && (s.liberado || p.id === "assinatura") && !(p.id === "comeco" && esc.comecou)).map(botao);
   [...fs1, ...as].slice(0, 5).forEach((b) => b.classList.add("na-barra"));
   $("menu-ferramentas").replaceChildren(...(fs1.length ? [el("div.lbl", "Escritório"), ...fs1] : [])); $("menu-admin").replaceChildren(...(as.length ? [el("div.lbl", "Administração"), ...as] : []), el("div.lbl", "Ajuda"), botao(PAGINAS.find((p) => p.id === "suporte")));
   $("nome-user").textContent = eu.nome; $("email-user").textContent = eu.email; $("av").textContent = inicial(eu.nome); marcar();
@@ -113,7 +116,7 @@ function abrir(id, forcar) {
   if (tool) { if (!$("quadro").src.endsWith("/" + alvo)) $("quadro").src = alvo; $("pagina").replaceChildren(); } else { $("quadro").src = "about:blank"; desenhar(); }
 }
 addEventListener("hashchange", () => eu && esc && abrir(location.hash.slice(1)));
-function desenhar() { const p = { comeco: pgComeco, equipe: pgEquipe, ajustes: pgAjustes, assinatura: pgAssinatura, bloqueado: pgBloqueado, nada: pgNada, suporte: pgSuporte }[aberto]; const y = $("palco").scrollTop; $("pagina").replaceChildren(el("div.pagina", ...p())); $("palco").scrollTop = y; }
+function desenhar() { const p = { comeco: pgComeco, avisos: avisos.pagina, equipe: pgEquipe, ajustes: pgAjustes, assinatura: pgAssinatura, bloqueado: pgBloqueado, nada: pgNada, suporte: pgSuporte }[aberto]; const y = $("palco").scrollTop; $("pagina").replaceChildren(el("div.pagina", ...p())); $("palco").scrollTop = y; }
 function menuAberto(v) { $("side").classList.toggle("aberto", v); $("mais").setAttribute("aria-expanded", v); $("mais").replaceChildren(svg(v ? '<path d="M6 6l12 12M18 6L6 18"/>' : '<path d="M4 7h16M4 12h16M4 17h16"/>'), el("span", v ? "Fechar" : "Mais")); }
 $("mais").addEventListener("click", () => menuAberto(!$("side").classList.contains("aberto"))); menuAberto(false);
 document.addEventListener("click", (e) => { if ($("side").classList.contains("aberto") && !e.target.closest("#side")) menuAberto(false); });
@@ -143,7 +146,7 @@ async function escolherConta() { // stands in for Google's window
     campo("Nome", nome), campo("E-mail", email), er, el("div.acoes", el("button.prim", { type: "submit" }, "Continuar"), el("button", { onclick: () => d.close() }, "Cancelar"))));
   if (contas.length) d.focus();
 }
-function dialogo(miolo) { const d = el("dialog", { tabIndex: -1 }, miolo); d.addEventListener("close", () => { d.remove(); if (eu && PAGINAS.some((p) => p.id === aberto) && aberto !== "ajustes") desenhar(); }); document.body.append(d); d.showModal(); return d; }
+function dialogo(miolo) { const d = el("dialog", { tabIndex: -1 }, miolo); d.addEventListener("close", () => { d.remove(); if (eu && PAGINAS.some((p) => p.id === aberto) && aberto !== "ajustes" && aberto !== "avisos") desenhar(); }); document.body.append(d); d.showModal(); return d; }
 
 // ---------- signing up ----------
 function telaContratar() {
