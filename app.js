@@ -29,6 +29,7 @@ const TOOLS = [
   ["virtual", "Virtual", '<circle cx="8" cy="7" r="2.6"/><circle cx="16.5" cy="8.5" r="2.2"/><path d="M3.5 19v-1.2A3.8 3.8 0 0 1 7.3 14h1.4a3.8 3.8 0 0 1 3.8 3.8V19M13 19v-.8a3.2 3.2 0 0 1 3.2-3.2h.6a3.2 3.2 0 0 1 3.2 3.2v.8"/>', ["Não acessa", "Assiste", "Transmite"], "Virtual"],
   ["agenda", "Agenda", '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/>', VER],
   ["custodias", "Custódias", '<path d="M12 3v18M5 21h14M7 7h10M7 7l-3 7a3 3 0 0 0 6 0L7 7zm10 0-3 7a3 3 0 0 0 6 0l-3-7z"/>', VER],
+  ["prazos", "Prazos", '<circle cx="12" cy="13" r="8"/><path d="M12 8.500V13l3 2M9 2.500h6"/>', VER],
   ["cobrancas", "Cobranças", '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/>', VER],
   ["raiox", "Raio-X do crime", '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8 11h6M11 8v6"/>', USA],
   ["documentos", "Gerador de contratos", '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>', USA],
@@ -41,14 +42,14 @@ const PAGINAS = [
   ["suporte", "Suporte", '<path d="M4 13a8 8 0 0 1 16 0"/><rect x="3" y="13" width="4" height="6" rx="1.5"/><rect x="17" y="13" width="4" height="6" rx="1.5"/><path d="M19 19a4 4 0 0 1-4 3h-2"/>'],
 ].map(([id, nome, d]) => ({ id, nome, d }));
 const FUNCOES = [
-  ["advogado", "Advogado(a)", { virtual: 2, agenda: 2, custodias: 2, cobrancas: 2, raiox: 2, documentos: 2, pix: 2, pdf: 2 }],
-  ["assistente", "Assistente", { virtual: 1, agenda: 2, custodias: 2, cobrancas: 2, raiox: 0, documentos: 2, pix: 2, pdf: 2 }],
-  ["estagio", "Estagiário(a)", { virtual: 1, agenda: 1, custodias: 1, cobrancas: 0, raiox: 2, documentos: 2, pix: 0, pdf: 2 }],
+  ["advogado", "Advogado(a)", { virtual: 2, agenda: 2, custodias: 2, prazos: 2, cobrancas: 2, raiox: 2, documentos: 2, pix: 2, pdf: 2 }],
+  ["assistente", "Assistente", { virtual: 1, agenda: 2, custodias: 2, prazos: 2, cobrancas: 2, raiox: 0, documentos: 2, pix: 2, pdf: 2 }],
+  ["estagio", "Estagiário(a)", { virtual: 1, agenda: 1, custodias: 1, prazos: 1, cobrancas: 0, raiox: 2, documentos: 2, pix: 0, pdf: 2 }],
 ];
 
 // ---------- who is here ----------
-let eu = null, esc = null, ass = null, equipe = [], aberto = "", parar = [];
-const soltar = () => { parar.forEach((f) => f()); parar = []; };
+let eu = null, esc = null, ass = null, equipe = [], prazos = [], soltarPrazos = null, aberto = "", parar = [];
+const soltar = () => { parar.forEach((f) => f()); parar = []; if (soltarPrazos) soltarPrazos(); soltarPrazos = null; prazos = []; };
 const falhou = (e) => { console.error(e); recado(e && e.code === "permission-denied" ? "Você não tem permissão para mudar isso." : "Não consegui salvar. Tente de novo."); };
 onAuthStateChanged(auth, (u) => {
   soltar(); eu = esc = ass = null; equipe = [];
@@ -72,18 +73,25 @@ function pronto() {
   window.sistemaEscritorio = { id: esc.id, nome: esc.nome };
   sessionStorage.setItem("sistema-acesso", JSON.stringify({ nome: eu.nome, papel: eu.papel, pode: eu.pode, escritorio: esc, equipe: equipe.map((p) => p.nome.replace(/^dra?\.?\s+/i, "").split(" ")[0]).filter((n, i, l) => l.indexOf(n) === i) }));
   $("porta").hidden = true; $("app").hidden = false;
-  const s = situacao(ass); menu(s); faixa(s);
+  const s = situacao(ass); olharPrazos(s); menu(s); faixa(s);
   const nova = JSON.stringify([eu.papel, eu.pode, s.liberado, esc.modoVirtual]), mudou = chave && nova !== chave; chave = nova;
   if (!aberto) abrir(location.hash.slice(1) || ((ehAdmin(eu) && !esc.comecou) ? "comeco" : "")); else if (mudou) { if (!PAGINAS.some((p) => p.id === aberto)) $("quadro").src = "about:blank"; abrir(aberto, true); }
   else if (aberto === "ajustes") atualizarAjustes(); // never redrawn whole: it would throw away what is being typed
   else if (PAGINAS.some((p) => p.id === aberto) && !document.activeElement.closest("#pagina form") && !document.querySelector("dialog[open]")) desenhar();
 }
+// Deadlines that are late or end today: counted on the menu and said on top of the other screens.
+function olharPrazos(s) {
+  const pode = s.liberado && nivel(eu, "prazos") > 0; if (pode === !!soltarPrazos) return;
+  if (!pode) { soltarPrazos(); soltarPrazos = null; prazos = []; return; }
+  soltarPrazos = onSnapshot(collection(fs, "prazos"), (x) => { prazos = x.docs.map((d) => d.data()).filter((p) => p.dia && !p.cumprido); if (eu && ass) { menu(situacao(ass)); faixa(situacao(ass)); } }, console.error);
+}
+const urgentes = () => [prazos.filter((p) => p.dia < hoje()).length, prazos.filter((p) => p.dia === hoje()).length];
 const podeAbrir = (id) => TOOLS.some((t) => t.id === id) ? nivel(eu, id) > 0 : id === "suporte" ? true : id === "assinatura" ? eu.papel === "dono" : PAGINAS.some((p) => p.id === id) && ehAdmin(eu);
 function menu(s) {
   const m = $("marca"); m.replaceChildren(esc.logo ? el("img", { src: esc.logo, alt: esc.nome }) : el("b", esc.nome));
-  const botao = (x) => el("button.item", { onclick: () => abrir(x.id), "data-app": x.id }, svg(x.d), el("span", x.nome));
+  const urg = urgentes().reduce((a, b) => a + b, 0), botao = (x) => el("button.item", { onclick: () => abrir(x.id), "data-app": x.id }, svg(x.d), el("span", x.nome), x.id === "prazos" && urg > 0 && el("i.conta", { ariaLabel: urg + (urg === 1 ? " prazo urgente" : " prazos urgentes") }, String(urg)));
   const fs1 = s.liberado ? TOOLS.filter((t) => podeAbrir(t.id)).map(botao) : [], as = PAGINAS.filter((p) => podeAbrir(p.id) && p.id !== "suporte" && (s.liberado || p.id === "assinatura") && !(p.id === "comeco" && esc.comecou)).map(botao);
-  [...fs1, ...as].slice(0, 4).forEach((b) => b.classList.add("na-barra"));
+  [...fs1, ...as].slice(0, 5).forEach((b) => b.classList.add("na-barra"));
   $("menu-ferramentas").replaceChildren(...(fs1.length ? [el("div.lbl", "Escritório"), ...fs1] : [])); $("menu-admin").replaceChildren(...(as.length ? [el("div.lbl", "Administração"), ...as] : []), el("div.lbl", "Ajuda"), botao(PAGINAS.find((p) => p.id === "suporte")));
   $("nome-user").textContent = eu.nome; $("email-user").textContent = eu.email; $("av").textContent = inicial(eu.nome); marcar();
 }
@@ -92,12 +100,14 @@ function faixa(s) {
   const f = $("faixa"), dono = eu.papel === "dono"; let t = "", b = null;
   if (s.id === "atrasada" && ehAdmin(eu)) { t = "O pagamento não caiu. Se não for resolvido, o escritório fecha em " + dataBr(s.bloqueiaEm) + "."; b = "Resolver pagamento"; }
   else if (s.venceHoje && ass.forma === "pix" && dono && !ass.cancelada) { t = "A mensalidade vence hoje."; b = "Pagar com Pix"; }
-  f.hidden = !t; $("app").classList.toggle("avisado", !!t); f.replaceChildren(t, b && dono ? el("button", { onclick: () => abrir("assinatura") }, b) : "");
+  const [at, hj] = urgentes(), n = (q, um, varios) => q + " " + (q === 1 ? um : varios), px = !t && aberto !== "prazos" && at + hj > 0;
+  if (px) t = [at && n(at, "prazo atrasado", "prazos atrasados"), hj && (at ? n(hj, "vence hoje", "vencem hoje") : n(hj, "prazo vence hoje", "prazos vencem hoje"))].filter(Boolean).join(" e ") + ".";
+  f.hidden = !t; $("app").classList.toggle("avisado", !!t); f.replaceChildren(t, px ? el("button", { onclick: () => abrir("prazos") }, "Ver prazos") : b && dono ? el("button", { onclick: () => abrir("assinatura") }, b) : "");
 }
 function abrir(id, forcar) {
   menuAberto(false); const s = situacao(ass);
   if (!s.liberado && id !== "suporte") id = eu.papel === "dono" ? "assinatura" : "bloqueado"; else if (!podeAbrir(id)) id = (TOOLS.find((t) => podeAbrir(t.id)) || { id: "nada" }).id;
-  if (id === aberto && !forcar) return; aberto = id; marcar(); history.replaceState(null, "", "#" + id);
+  if (id === aberto && !forcar) return; aberto = id; marcar(); faixa(s); history.replaceState(null, "", "#" + id);
   const tool = TOOLS.some((t) => t.id === id), alvo = id === "virtual" && esc.modoVirtual === "simples" ? "virtual/simples.html" : id + "/index.html";
   $("quadro").hidden = !tool; $("pagina").hidden = tool; $("palco").scrollTop = 0;
   if (tool) { if (!$("quadro").src.endsWith("/" + alvo)) $("quadro").src = alvo; $("pagina").replaceChildren(); } else { $("quadro").src = "about:blank"; desenhar(); }
@@ -169,7 +179,7 @@ function pgComeco() {
 }
 
 // ---------- team ----------
-const resumo = (p) => { if (p.papel === "dono") return "Contratou o sistema. Pode tudo."; if (p.papel === "admin") return "Administra: pode tudo, menos a assinatura."; const de = (n, t) => { const l = TOOLS.filter((x) => (Number((p.pode || {})[x.id]) || 0) === n).map((x) => x.nome); return l.length ? t + l.join(", ") : ""; }; return [de(2, "Usa: "), de(1, "Só vê: ")].filter(Boolean).join(". ") || "Sem acesso a nenhuma ferramenta."; };
+const resumo = (p) => { if (p.papel === "dono") return "Contratou o sistema. Pode tudo."; if (p.papel === "admin") return "Administra: pode tudo, menos a assinatura."; const de = (n, t) => { const l = TOOLS.filter((x) => nivel(p, x.id) === n).map((x) => x.nome); return l.length ? t + l.join(", ") : ""; }; return [de(2, "Usa: "), de(1, "Só vê: ")].filter(Boolean).join(". ") || "Sem acesso a nenhuma ferramenta."; };
 function pgEquipe() {
   return [cabeca("Equipe", "Só entra no escritório quem está nesta lista.", el("button.prim", { onclick: () => editarPessoa() }, "Adicionar pessoa")),
     el("div.bloco", el("div", equipe.map((p) => el("div.pessoa", el("div.av", inicial(p.nome)), el("div.quem", el("b", p.nome + (p.email === eu.email ? " (você)" : "")), el("small", p.email), el("small", p.entrou ? "Entrou em " + new Date(p.entrou).toLocaleDateString("pt-BR") : "Ainda não entrou")),
@@ -183,7 +193,7 @@ function convite(p) {
 }
 function editarPessoa(p) {
   const nome = el("input", { value: p ? p.nome : "", placeholder: "Ex.: Bruno Lima" }), email = el("input", { type: "email", value: p ? p.email : "", disabled: !!p, placeholder: "Ex.: bruno@gmail.com" }), er = erroBox();
-  let func = p && p.funcao === "secretaria" ? "assistente" : p && FUNCOES.some((x) => x[0] === p.funcao) ? p.funcao : "advogado", pode = { ...(p && p.papel !== "admin" ? p.pode : FUNCOES[0][2]) };
+  let func = p && p.funcao === "secretaria" ? "assistente" : p && FUNCOES.some((x) => x[0] === p.funcao) ? p.funcao : "advogado", pode = p && p.papel !== "admin" ? Object.fromEntries(TOOLS.map((t) => [t.id, nivel(p, t.id)])) : { ...FUNCOES[0][2] };
   const lista = el("div"), sel = el("select", { onchange: () => { func = sel.value; const f = FUNCOES.find((x) => x[0] === func); if (f) pode = { ...f[2] }; pintar(); } }, FUNCOES.map(([v, t]) => el("option", { value: v }, t))); sel.value = func;
   const pintar = () => lista.replaceChildren(...(TOOLS.map((t) => el("div.perm", el("span", t.nome), el("div.seg", { role: "radiogroup", ariaLabel: t.nome }, t.niveis.map((n, i) => n && el("label", el("input", { type: "radio", name: "p-" + t.id, checked: (pode[t.id] || 0) === i, onchange: () => { pode[t.id] = i; } }), n)))))));
   pintar(); const salvar = el("button.prim", { type: "submit" }, p ? "Salvar" : "Adicionar à equipe");

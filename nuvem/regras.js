@@ -2,13 +2,13 @@
 import { ler } from "./banco.js";
 import { situacao } from "./plano.js";
 
-export const FERRAMENTAS = ["virtual", "agenda", "custodias", "cobrancas", "raiox", "documentos", "pix", "pdf"];
+export const FERRAMENTAS = ["virtual", "agenda", "custodias", "prazos", "cobrancas", "raiox", "documentos", "pix", "pdf"];
 export const erro = (codigo) => Object.assign(new Error(codigo), { code: codigo });
 const NEGADO = () => erro("permission-denied");
 export const ehAdmin = (a) => !!a && (a.papel === "dono" || a.papel === "admin");
-export const nivel = (a, f) => (!a ? 0 : ehAdmin(a) ? 2 : Number((a.pode || {})[f]) || 0); // 0 no access, 1 sees, 2 sees and changes
+export const nivel = (a, f) => (!a ? 0 : ehAdmin(a) ? 2 : Number((a.pode || {})[f] ?? (f === "prazos" ? (a.pode || {}).agenda : 0)) || 0); // 0 no access, 1 sees, 2 sees and changes. Who joined before Prazos existed gets there what they had in Agenda.
 
-const DE_QUEM = { custodias: "custodias", compromissos: "agenda", contratos: "cobrancas", modelos: "documentos", "escritorio-virtual": "virtual", "escritorio-virtual-fotos": "virtual", "escritorio-telao": "virtual", "escritorio-telao-sinais": "virtual" };
+const DE_QUEM = { custodias: "custodias", prazos: "prazos", compromissos: "agenda", contratos: "cobrancas", modelos: "documentos", "escritorio-virtual": "virtual", "escritorio-virtual-fotos": "virtual", "escritorio-telao": "virtual", "escritorio-telao-sinais": "virtual" };
 
 // op: "ler" | "gravar" | "apagar"; cam: full path; novo/antigo: the data; eu: { uid, email } or null
 export async function conferir(op, cam, eu, novo, antigo) {
