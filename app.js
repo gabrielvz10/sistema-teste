@@ -49,7 +49,7 @@ const FUNCOES = [
 ];
 
 // ---------- who is here ----------
-const avisos = criarAvisos({ el, svg, recado, dialogo: (m) => dialogo(m), cabeca: (...a) => cabeca(...a), campo, erroBox, mostrarErro, guardar: (d) => guardar(d), estado: () => ({ eu, esc, equipe }) });
+const avisos = criarAvisos({ el, svg, dialogo: (m) => dialogo(m), cabeca: (...a) => cabeca(...a), campo, guardar: (d) => guardar(d), estado: () => ({ eu, esc, equipe }) });
 let eu = null, esc = null, ass = null, equipe = [], prazos = [], soltarPrazos = null, aberto = "", parar = [];
 const soltar = () => { parar.forEach((f) => f()); parar = []; if (soltarPrazos) soltarPrazos(); soltarPrazos = null; prazos = []; avisos.soltar(); };
 const falhou = (e) => { console.error(e); recado(e && e.code === "permission-denied" ? "Você não tem permissão para mudar isso." : "Não consegui salvar. Tente de novo."); };
@@ -75,7 +75,7 @@ function pronto() {
   window.sistemaEscritorio = { id: esc.id, nome: esc.nome };
   sessionStorage.setItem("sistema-acesso", JSON.stringify({ nome: eu.nome, papel: eu.papel, pode: eu.pode, escritorio: esc, equipe: equipe.map((p) => p.nome.replace(/^dra?\.?\s+/i, "").split(" ")[0]).filter((n, i, l) => l.indexOf(n) === i) }));
   $("porta").hidden = true; $("app").hidden = false;
-  const s = situacao(ass); olharPrazos(s); menu(s); faixa(s); if (s.liberado) avisos.seguir();
+  const s = situacao(ass); olharPrazos(s); menu(s); faixa(s);
   const nova = JSON.stringify([eu.papel, eu.pode, s.liberado, esc.modoVirtual]), mudou = chave && nova !== chave; chave = nova;
   if (!aberto) abrir(location.hash.slice(1) || ((ehAdmin(eu) && !esc.comecou) ? "comeco" : "")); else if (mudou) { if (!PAGINAS.some((p) => p.id === aberto)) $("quadro").src = "about:blank"; abrir(aberto, true); }
   else if (aberto === "avisos") avisos.atualizar();

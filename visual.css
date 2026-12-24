@@ -63,3 +63,9 @@ html[data-tema] dialog::backdrop { background: rgba(0, 0, 0, .62); } .t-virtual 
 @media (max-width: 760px) { html[data-tema] .est-nums { display: grid; grid-template-columns: 1fr 1fr; } }
 html[data-tema] :is(input[type="checkbox"], input[type="radio"]) { accent-color: var(--foco); }
 html[data-tema].t-virtual .lado li { padding: 5px 0; }
+/* Custodias: name and hearing on top, then three groups that line up from one record to the next */
+html[data-tema].t-custodias #list .card { display: flex; flex-direction: column; gap: 12px; padding: 18px 20px 20px; } html[data-tema].t-custodias #list .card-top { display: flex; align-items: center; } html[data-tema].t-custodias #list .card-name { font-size: 1.05rem; }
+.t-custodias .grupos { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px 28px; } html[data-tema].t-custodias #list .grupos .kv { grid-area: auto; } .t-custodias .grupos .kv { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; align-content: start; font-size: .92rem; } .t-custodias .grupos .kv > div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; } .t-custodias .falta dd, .t-custodias dd.falta { color: var(--muted); opacity: .75; }
+@media (min-width: 900px) { .t-custodias .grupos { grid-template-columns: 1fr 1fr 1fr; gap: 0; } .t-custodias .grupos .kv + .kv { border-left: 1px solid var(--line); padding-left: 24px; } .t-custodias .grupos .kv { padding-right: 20px; } }
+@media (max-width: 760px) { html[data-tema].t-custodias #list .card { padding: 16px; } .t-custodias .grupos { grid-template-columns: minmax(0, 1fr); gap: 7px; } .t-custodias .grupos .falta { display: none !important; } html[data-tema].t-custodias #list .card-top { align-items: flex-start; } }
+.t-custodias #detail .kv { grid-template-columns: 130px minmax(0, 1fr); gap: 8px 12px; } .t-custodias .det-tit { margin: 6px 0 -4px; padding-top: 14px; border-top: 1px solid var(--line); font-size: .95rem; }

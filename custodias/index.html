@@ -656,26 +656,18 @@ function renderLista() {
     const top = el("div", "card-top");
     const t = el("div"); t.style.minWidth = "0";
     t.append(el("div", "card-name", c.autuado));
-    if (Number(c.valor) > 0) t.appendChild(el("div", "card-valor num", dinheiro(c.valor)));
-    t.appendChild(el("div", "card-crime", c.crime || "Crime não informado"));
     top.append(t, pillAud(c));
     card.appendChild(top);
     const tags = el("div", "tags");
     const pr = pillResultado(c); if (pr) tags.appendChild(pr);
     const pp = pillPagamento(c); if (pp) tags.appendChild(pp);
     if (tags.childElementCount) card.appendChild(tags);
-    const kv = el("dl", "kv");
-    const add = (k, v) => { if (!v) return; kv.append(el("dt", null, k), el("dd", null, v)); };
-    add("Processo", c.numeroProcesso);
-    add("Estado", nomeUF(c.estado));
-    add("Fórum", c.forum);
-    add("Contratante", textoContratante(c));
-    add("Telefone", c.telefone);
-    if (kv.childElementCount) card.appendChild(kv);
+    const grupos = el("div", "grupos"), arq = c.qtdArquivos;
+    for (const g of [[["Valor", Number(c.valor) > 0 ? dinheiro(c.valor) : ""], ["Crime", c.crime], ["Processo", c.numeroProcesso]], [["Estado", nomeUF(c.estado)], ["Fórum", c.forum], ["Audiência", textoAud(c)]], [["Contratante", textoContratante(c)], ["Telefone", c.telefone], ["Arquivos", arq ? String(arq) : "Nenhum"]]]) {
+      const kv = el("dl", "kv"); for (const [k, v] of g) { const p = el("div", v ? null : "falta"); p.append(el("dt", null, k + ":"), el("dd", null, v || "Não informado")); kv.append(p); } grupos.append(kv);
+    }
+    card.appendChild(grupos);
     if (c.recado) card.appendChild(el("div", "recado", c.recado));
-    const foot = el("div", "card-foot");
-    foot.append(el("span", null, c.qtdArquivos ? c.qtdArquivos + (c.qtdArquivos === 1 ? " arquivo" : " arquivos") : "Sem arquivos"));
-    card.appendChild(foot);
     card.addEventListener("click", () => abrirDetalhe(c.id));
     box.appendChild(card);
   });
@@ -983,21 +975,18 @@ async function abrirDetalhe(id) {
   head.append(t, pillAud(c));
   box.appendChild(head);
 
-  const kv = el("dl", "kv");
-  const add = (k, v) => { kv.append(el("dt", null, k), el("dd", null, v || "—")); };
-  add("Estado", nomeUF(c.estado)); add("Nº do processo", c.numeroProcesso); add("Valor", Number(c.valor) > 0 ? dinheiro(c.valor) : ""); add("Crime", c.crime); add("Fórum", c.forum); add("Audiência", textoAud(c));
-  add("Resultado", textoResultado(c));
-  if (devePagar(c)) add("Pagamento", textoPagamento(c));
-  add("Contratante", textoContratante(c)); add("Telefone", c.telefone);
+  let kv; const grupo = (t) => { kv = el("dl", "kv"); box.append(el("h3", "det-tit", t), kv); };
+  const add = (k, v) => { kv.append(el("dt", null, k + ":"), el("dd", v ? null : "falta", v || "Não informado")); };
+  grupo("Caso"); add("Estado", nomeUF(c.estado)); add("Nº do processo", c.numeroProcesso); add("Crime", c.crime); add("Fechada em", c.dataFechamento ? fmtData(c.dataFechamento) : ""); add("Valor", Number(c.valor) > 0 ? dinheiro(c.valor) : ""); if (devePagar(c)) add("Pagamento", textoPagamento(c));
+  grupo("Contratante"); add("Nome", textoContratante(c)); add("Telefone", c.telefone);
+  grupo("Audiência"); add("Data", textoAud(c)); add("Fórum", c.forum); add("Resultado", textoResultado(c));
   if (c.linkAudiencia && /^https?:\/\//i.test(c.linkAudiencia)) {
-    kv.appendChild(el("dt", null, "Link"));
+    kv.appendChild(el("dt", null, "Link:"));
     const dd = el("dd"); const a = el("a", "link", "Abrir link da audiência"); a.href = c.linkAudiencia; a.target = "_blank"; a.rel = "noopener";
     const cp = el("button", "small", "Copiar"); cp.type = "button"; cp.style.marginLeft = "8px";
     cp.addEventListener("click", () => copiar(c.linkAudiencia, "Link copiado."));
     dd.append(a, cp); kv.appendChild(dd);
   }
-  add("Fechada em", c.dataFechamento ? fmtData(c.dataFechamento) : "");
-  box.appendChild(kv);
 
   if (c.observacao) { box.appendChild(el("span", "label", "Observação")); box.appendChild(el("div", "recado-full", c.observacao)); }
   if (c.recado) { box.appendChild(el("span", "label", "Recado do familiar")); box.appendChild(el("div", "recado-full", c.recado)); }

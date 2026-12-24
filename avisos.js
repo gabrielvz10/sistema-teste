@@ -1,15 +1,15 @@
 // The Avisos page: turning on Telegram, choosing when to be told, seeing the message before it goes out.
-// Test version: there is no server yet, so whoever connects a real robot sends from this browser, while this tab is open.
+// Test version: nothing leaves the browser. The steps are the ones the customer will see; the real robot comes with the server.
 import { collection, doc, updateDoc, onSnapshot } from "./nuvem/firebase-firestore.js";
 import { nivel, ehAdmin } from "./nuvem/regras.js";
 import { hoje, somaDias, iso } from "./nuvem/plano.js";
 import { calcular, ajuste, primeiro, tempo } from "./nuvem/avisos.js";
 
-const LIDO = "st-avisos-mandados", FONTES = ["prazos", "custodias", "contratos"], NOMES = { prazos: "Prazos", custodias: "Custódias", cobrancas: "Cobranças" };
-export function criarAvisos({ el, svg, recado, dialogo, cabeca, campo, erroBox, mostrarErro, guardar, estado }) {
+const FONTES = ["prazos", "custodias", "contratos"], NOMES = { prazos: "Prazos", custodias: "Custódias", cobrancas: "Cobranças" };
+export function criarAvisos({ el, svg, dialogo, cabeca, campo, guardar, estado }) {
   const fs = {}, dados = { prazos: [], custodias: [], contratos: [] }; let soltas = [], pintar = () => {};
-  let robo = null; try { robo = JSON.parse(sessionStorage.getItem("st-robo")); } catch (e) {}
-  const pode = (p, f) => nivel(p, f) > 0, eu = () => estado().eu, meu = () => eu().telegram;
+  sessionStorage.removeItem("st-robo"); // an older test kept the robot's code here
+  const pode = (p, f) => nivel(p, f) > 0, eu = () => estado().eu, ligado = (p) => (p.telegram && p.telegram.nome ? p.telegram : null), meu = () => ligado(eu());
   const lista = () => { const { esc, equipe } = estado(); return calcular({ ...dados, cfg: esc.avisos, equipe, pode }); };
 
   function ligarFontes() {
@@ -18,54 +18,28 @@ export function criarAvisos({ el, svg, recado, dialogo, cabeca, campo, erroBox, 
   }
   function soltar() { soltas.forEach((f) => f()); soltas = []; for (const f of FONTES) dados[f] = []; pintar = () => {}; }
 
-  // ---------- the real robot (only for testing) ----------
-  async function tg(metodo, o = {}, token = robo && robo.token) { // form body: Telegram takes it straight from the browser
-    let r; try { r = await (await fetch("https://api.telegram.org/bot" + token + "/" + metodo, { method: "POST", body: new URLSearchParams(o) })).json(); } catch (e) { throw new Error("rede"); }
-    if (!r.ok) throw Object.assign(new Error(r.description || "erro"), { cod: r.error_code }); return r.result;
-  }
-  const limpo = (t) => String(t).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
-  const mandar = (chat, a) => tg("sendMessage", { chat_id: chat, parse_mode: "HTML", text: "<b>" + limpo(a.titulo) + "</b>\n" + a.linhas.map(limpo).join("\n") });
-  const queixa = (e) => recado(e.message === "rede" ? "Não consegui falar com o Telegram. Confira a internet." : e.cod === 403 ? "O Telegram desta pessoa bloqueou o robô." : "O Telegram não aceitou a mensagem. Tente de novo.");
-  let andando = false;
-  async function rodar() { // what is due now goes out once per person
-    if (!robo || andando || !eu() || !estado().esc) return; andando = true;
-    try {
-      let m = {}; try { m = JSON.parse(localStorage.getItem(LIDO)) || {}; } catch (e) {} const t = Date.now(); for (const k in m) if (t - m[k] > 2 * 864e5) delete m[k];
-      for (const a of lista()) if (a.quando <= t && t - a.quando < 36e5) for (const em of a.para) {
-        const p = estado().equipe.find((x) => x.email === em), k = a.id + "|" + em; if (!p || !p.telegram || !p.telegram.chat || m[k]) continue;
-        try { await mandar(p.telegram.chat, a); m[k] = t; } catch (e) { if (e.message !== "rede") m[k] = t; console.error("aviso", e.message); }
-        localStorage.setItem(LIDO, JSON.stringify(m));
-      }
-    } finally { andando = false; }
-  }
-  setInterval(rodar, 15000);
-  const seguir = () => { if (robo) { ligarFontes(); rodar(); } };
-
-  // ---------- turning on ----------
+  // ---------- turning on: one step at a time, one set of steps for the phone and another for the computer ----------
   const gravarMeu = (v) => updateDoc(doc(fs, "acessos", eu().email), { telegram: v });
-  const bolha = (a, minha) => el("div.tg-msg" + (minha ? ".minha" : ""), a.titulo && el("b", a.titulo), a.linhas.map((l) => el("span", l)));
-  const nomeRobo = () => (robo ? robo.nome : "Avisos do escritório"), ola = () => ({ titulo: "Tudo certo, " + primeiro(eu().nome) + "!", linhas: ["Os avisos do escritório vão chegar aqui."] });
-  function ligarMeu() {
-    if (robo) return ligarReal();
-    const corpo = el("div.tg-corpo"), acoes = el("div.acoes"), d = dialogo(el("div.miolo", el("h2", "Ligar meu Telegram"), el("p.dica", "O Telegram abre nesta conversa. É só apertar Iniciar, uma vez."), el("div.tg", el("div.tg-topo", el("div.av", svg(SINO)), el("div", el("b", nomeRobo()), el("small", "robô"))), corpo), acoes));
-    const ini = el("button.prim.tg-ini", { onclick: async () => {
-      ini.remove(); vazio.remove(); corpo.append(bolha({ linhas: ["/start"] }, true)); await gravarMeu({ exemplo: true }); setTimeout(() => { corpo.append(bolha(ola())); acoes.replaceChildren(el("button.prim", { onclick: () => d.close() }, "Pronto")); }, 500);
-    } }, "Iniciar"), vazio = el("p.tg-vazio", "Aqui chegam os prazos, custódias e cobranças do escritório.");
-    corpo.append(vazio, ini); acoes.append(el("button", { onclick: () => d.close() }, "Cancelar"), el("span.dica", "Exemplo de como vai ser."));
-  }
-  function ligarReal() {
-    const cod = Math.random().toString(36).slice(2, 10), link = "https://t.me/" + robo.user + "?start=" + cod, est = el("p.dica", { role: "status" }, "Esperando você apertar Iniciar…"); let fim = false;
-    const d = dialogo(el("div.miolo", el("h2", "Ligar meu Telegram"), el("p", "Abra a conversa com o robô e aperte ", el("b", "Iniciar"), "."), el("div.acoes", el("a.bt.prim", { href: link, target: "_blank", rel: "noopener" }, "Abrir o Telegram"), el("button", { onclick: () => d.close() }, "Cancelar")), el("p.dica", "No celular, procure por @" + robo.user + " no Telegram e aperte Iniciar."), est));
-    d.addEventListener("close", () => { fim = true; });
-    (async () => { while (!fim) {
-      try {
-        const ups = await tg("getUpdates", { offset: robo.visto || 0, timeout: 0 });
-        if (ups.length) { robo.visto = ups[ups.length - 1].update_id + 1; sessionStorage.setItem("st-robo", JSON.stringify(robo)); }
-        const u = ups.map((x) => x.message).filter((m) => m && m.chat.type === "private" && /^\/start\b/.test(m.text || "")).pop();
-        if (u && !fim) { await gravarMeu({ chat: String(u.chat.id), nome: u.from.username ? "@" + u.from.username : u.from.first_name || "" }); await mandar(u.chat.id, ola()); fim = true; d.close(); recado("Telegram ligado. Olhe a mensagem que chegou."); return; }
-      } catch (e) { est.textContent = e.message === "rede" ? "Sem conexão com o Telegram. Tentando de novo…" : "O Telegram respondeu com erro. Tentando de novo…"; }
-      await new Promise((r) => setTimeout(r, 2000));
-    } })();
+  const usuarioDe = (n) => "@" + n.replace(/^dra?\.?\s+/i, "").normalize("NFD").replace(/[^A-Za-z]/g, "").toLowerCase();
+  const topoTg = () => el("div.tg-topo", el("div.av", svg(SINO)), el("div", el("b", "Avisos do escritório"), el("small", "robô")));
+  const lista1 = (...x) => el("ol.guia-lista", x.map((y) => el("li", y)));
+  let tipo = matchMedia("(pointer: coarse)").matches || innerWidth <= 760 ? "cel" : "pc";
+  function guia() {
+    let n = 0; const corpo = el("div.miolo.guia"), d = dialogo(corpo); d.addEventListener("close", () => pintar());
+    const ir = (k) => { n = k; mostrar(); d.scrollTop = 0; corpo.querySelector("h2").focus(); };
+    function mostrar() {
+      const cel = tipo === "cel", seg = el("div.seg.guia-seg", { role: "radiogroup", ariaLabel: "Onde você está fazendo" }, [["cel", "No celular"], ["pc", "No computador"]].map(([v, t]) => el("label", el("input", { type: "radio", name: "guia-tipo", checked: tipo === v, onchange: () => { tipo = v; mostrar(); } }), t)));
+      const [titulo, pe, ...x] = [ter, abrir, confirmar, pronto][n](cel), fim = n === 3;
+      corpo.replaceChildren(...[el("div.guia-topo", el("span", fim ? "Tudo pronto" : "Passo " + (n + 1) + " de 3"), !fim && el("button.guia-x", { onclick: () => d.close() }, "Fechar")), el("div.guia-barra", el("i", { style: "width:" + (fim ? 100 : (n * 100) / 3 + 12) + "%" })), n < 2 && seg, el("h2", { tabIndex: -1 }, titulo), ...x, el("div.guia-pe", n && !fim ? el("button", { onclick: () => ir(n - 1) }, "Voltar") : el("span"), pe)].filter(Boolean));
+    }
+    const prim = (t, f) => el("button.prim", { onclick: f }, t);
+    const ter = (cel) => cel ? ["Tenha o Telegram no celular", prim("Já tenho, continuar", () => ir(1)), el("p", "O Telegram é um aplicativo de mensagens grátis, parecido com o WhatsApp. É por ele que os avisos chegam."), el("p", el("b", "Já usa neste celular?"), " Aperte o botão verde."), el("p", el("b", "Ainda não tem?"), " Faça assim:"), lista1("Toque em Instalar o Telegram, aqui embaixo.", "Abra o aplicativo e coloque o número do seu celular.", "Digite o código que chegar. Depois volte para esta tela."), el("div.acoes", el("a.bt", { href: "https://telegram.org/dl", target: "_blank", rel: "noopener" }, "Instalar o Telegram"))]
+      : ["Abra o Telegram no computador", prim("Já abri, continuar", () => ir(1)), el("p", "Clique no botão abaixo. O Telegram abre em outra aba e esta tela continua aqui."), el("div.acoes", el("a.bt", { href: "https://web.telegram.org/k/", target: "_blank", rel: "noopener" }, "Abrir o Telegram")), el("p", el("b", "Apareceram as suas conversas?"), " Volte para esta aba e aperte o botão verde."), el("p", el("b", "Apareceu um QR Code?"), " Faça assim:"), lista1("Pegue o celular e abra o Telegram.", "Entre em Configurações (no iPhone, Ajustes).", "Toque em Dispositivos e depois em Conectar dispositivo.", "Aponte a câmera para o QR Code na tela do computador."), el("p.dica", "Ainda não tem Telegram? Escolha No celular, aqui em cima, para ver como instalar.")];
+    const abrir = (cel) => ["Aperte Iniciar na conversa do robô", prim("Abrir a conversa", () => ir(2)), el("p", "O botão verde abre esta conversa no Telegram:"), el("div.tg", topoTg(), el("div.tg-corpo", el("p.tg-vazio", "Aqui chegam os prazos, custódias e cobranças do escritório."), el("div.tg-ini", { ariaHidden: "true" }, "INICIAR"))),
+      lista1(cel ? "Toque em Abrir a conversa. Se o celular perguntar, escolha abrir no Telegram." : "Clique em Abrir a conversa. Ela abre na aba do Telegram.", el("span", (cel ? "Toque em " : "Clique em "), el("b", "Iniciar"), ", embaixo na conversa. Em alguns aparelhos está escrito Start."), cel ? "Volte para esta tela." : "Volte para esta aba.")];
+    const confirmar = (cel) => ["Já apertou Iniciar?", prim("Já apertei Iniciar", async () => { await gravarMeu({ nome: usuarioDe(eu().nome) }); ir(3); }), el("p", "Assim que você aperta, esta tela confirma sozinha."), el("p.guia-espera", { role: "status" }, "Esperando você apertar Iniciar…"), el("p", el("b", "Não deu certo?")), el("ul.guia-ajuda", el("li", "O Telegram não abriu: aperte Voltar e tente de novo."), el("li", cel ? "Abriu uma página da internet: toque no botão azul que aparece nela." : "Apareceu um QR Code: volte ao passo 1 e veja como entrar."), el("li", "Não achou o botão Iniciar: escreva /start na conversa e envie.")), el("p.dica", "Continua com dificuldade? Fale com o Suporte, no menu.")];
+    const pronto = () => ["Seu Telegram está ligado", prim("Concluir", () => d.close()), el("p", "O robô já mandou a primeira mensagem para você:"), el("div.tg", topoTg(), el("div.tg-corpo", el("div.tg-msg", el("b", "Tudo certo, " + primeiro(eu().nome) + "!"), el("span", "Os avisos do escritório vão chegar aqui.")))), el("p", "Não precisa fazer mais nada. Os avisos chegam mesmo com o sistema fechado.")];
+    mostrar();
   }
 
   // ---------- the page ----------
@@ -83,34 +57,22 @@ export function criarAvisos({ el, svg, recado, dialogo, cabeca, campo, erroBox, 
         tipo("custodias", "Antes de cada audiência", fichas([["Na véspera", c.custodias.vespera, (v) => { c.custodias.vespera = v; }], ...[180, 120, 60, 30].map((m) => [tempo(m) + " antes", c.custodias.min.includes(m), na(c.custodias, "min", m)])])),
         tipo("cobrancas", "Parcelas que ainda não foram pagas", fichas([...dias(c.cobrancas, [5, 3, 1, 0]), ["1 dia depois, se não pagar", c.cobrancas.atraso, (v) => { c.cobrancas.atraso = v; }]]))),
       el("div.hora-aviso", campo("Horário dos avisos do dia", hora, "As custódias com horas ou minutos antes saem na hora certa delas.")));
-    const topo = el("div"), prox = el("div.bloco"), teste = el("div");
-    pintar = () => { if (!topo.isConnected && topo.dataset.foi) return; topo.dataset.foi = 1; if (!eu() || !estado().esc) return; topo.replaceChildren(blocoMeu(adm)); prox.replaceChildren(...proximos(adm)); teste.replaceChildren(...(eu().papel === "dono" ? [blocoRobo()] : [])); };
-    pintar(); return [cabeca("Avisos no Telegram", "O escritório avisa cada pessoa no celular, mesmo sem ninguém abrir o sistema."), topo, quando, prox, teste];
+    const topo = el("div"), prox = el("div.bloco");
+    pintar = () => { if (!topo.isConnected && topo.dataset.foi) return; topo.dataset.foi = 1; if (!eu() || !estado().esc) return; topo.replaceChildren(blocoMeu(adm)); prox.replaceChildren(...proximos(adm)); };
+    pintar(); return [cabeca("Avisos no Telegram", "O escritório avisa cada pessoa no celular, mesmo sem ninguém abrir o sistema."), topo, quando, prox];
   }
   function blocoMeu(adm) {
-    const t = meu(), eq = estado().equipe, lig = eq.filter((p) => p.telegram), falta = eq.filter((p) => !p.telegram), nomes = (l) => l.map((p) => primeiro(p.nome)).join(", ");
-    return el("div.bloco", el("div.tg-meu", el("div", el("h2", "Seu Telegram"), el("p", t ? [el("span.selo.ok", "Ligado"), " " + (t.exemplo ? "de exemplo" : t.nome)] : "Ligue uma vez e pronto. Leva menos de um minuto.")),
-      el("div.acoes", t ? [t.chat && robo && el("button", { onclick: () => mandar(t.chat, { titulo: "Mensagem de teste", linhas: ["Está funcionando."] }).then(() => recado("Mandei. Olhe o seu Telegram."), queixa) }, "Mandar um teste"), el("button.perigo", { onclick: () => gravarMeu(null) }, "Desligar")] : el("button.prim", { onclick: ligarMeu }, "Ligar meu Telegram"))),
+    const t = meu(), eq = estado().equipe, lig = eq.filter(ligado), falta = eq.filter((p) => !ligado(p)), nomes = (l) => l.map((p) => primeiro(p.nome)).join(", ");
+    return el("div.bloco", el("div.tg-meu", el("div", el("h2", "Seu Telegram"), el("p", t ? [el("span.selo.ok", "Ligado"), " " + t.nome] : "Ainda não está ligado. A gente mostra cada passo.")),
+      el("div.acoes", t ? el("button.perigo", { onclick: () => gravarMeu(null) }, "Desligar") : el("button.prim", { onclick: guia }, "Ligar meu Telegram"))),
       adm && eq.length > 1 && el("p.dica.tg-equipe", (lig.length ? "Já ligaram: " + nomes(lig) + ". " : "") + (falta.length ? "Ainda não ligaram: " + nomes(falta) + "." : "")));
   }
   function proximos(adm) {
     const t = Date.now(), l = lista().filter((a) => a.quando > t && (adm || a.para.includes(eu().email))).slice(0, 6), eq = estado().equipe;
     if (!l.length) return [el("h2", "Próximos avisos"), el("p.dica", "Nenhum aviso marcado. Quando houver prazo, custódia ou cobrança chegando, aparece aqui.")];
-    const nomes = (x) => (x.para.length === eq.length && eq.length > 1 ? "toda a equipe" : x.para.map((e) => primeiro(eq.find((p) => p.email === e).nome)).join(", ")), testa = robo && meu() && meu().chat;
-    return [el("h2", "Próximos avisos"), el("p.dica", "O que vai sair, quando e para quem."), el("ul.tg-lista", l.map((x) => el("li", el("small", quandoTxt(x.quando)), el("div", el("b", x.titulo), el("span", x.linhas[0]), el("small", "Para " + nomes(x))),
-      testa && el("button", { onclick: () => mandar(meu().chat, x).then(() => recado("Mandei. Olhe o seu Telegram."), queixa) }, "Mandar agora para mim"))))];
+    const nomes = (x) => (x.para.length === eq.length && eq.length > 1 ? "toda a equipe" : x.para.map((e) => primeiro(eq.find((p) => p.email === e).nome)).join(", "));
+    return [el("h2", "Próximos avisos"), el("p.dica", "O que vai sair, quando e para quem."), el("ul.tg-lista", l.map((x) => el("li", el("small", quandoTxt(x.quando)), el("div", el("b", x.titulo), el("span", x.linhas[0]), el("small", "Para " + nomes(x))))))];
   }
-  function blocoRobo() {
-    if (robo) return el("div.bloco.so-teste", el("h2", "Só para testar"), el("p", "O robô ", el("b", "@" + robo.user), " está conectado. Enquanto esta aba ficar aberta, os avisos chegam de verdade no horário certo."), el("div.acoes", el("button.perigo", { onclick: () => { robo = null; sessionStorage.removeItem("st-robo"); pintar(); recado("Robô desconectado."); } }, "Desconectar robô")));
-    const cod = el("input", { type: "password", autocomplete: "off", spellcheck: false, placeholder: "Ex.: 123456789:AAE…" }), er = erroBox(), b = el("button.prim", { type: "submit" }, "Conectar robô");
-    return el("form.bloco.so-teste", { noValidate: true, onsubmit: async (e) => {
-      e.preventDefault(); const k = cod.value.trim(); if (!/^\d{5,}:[\w-]{20,}$/.test(k)) return mostrarErro(er, "Cole o código inteiro que o BotFather mandou. Ele tem números, dois-pontos e letras.", cod); b.disabled = true;
-      try { const r = await tg("getMe", {}, k); robo = { token: k, user: r.username, nome: r.first_name }; sessionStorage.setItem("st-robo", JSON.stringify(robo)); if (meu() && meu().exemplo) await gravarMeu(null); document.activeElement.blur(); recado("Robô conectado. Agora ligue o seu Telegram."); pintar(); document.getElementById("palco").scrollTop = 0; }
-      catch (x) { b.disabled = false; mostrarErro(er, x.message === "rede" ? "Não consegui falar com o Telegram. Confira a internet." : "O Telegram não reconheceu este código. Copie de novo no BotFather.", cod); }
-    } }, el("h2", "Só para testar: receber de verdade"), el("p", "Crie um robô de teste e receba as mensagens no seu Telegram."),
-      el("ol.passos-tg", el("li", "No Telegram, abra a conversa com ", el("a", { href: "https://t.me/BotFather", target: "_blank", rel: "noopener" }, "@BotFather"), " e mande /newbot."), el("li", "Escolha um nome e um usuário que termine em bot."), el("li", "Copie o código que ele mandar e cole aqui.")),
-      campo("Código do robô", cod, "Fica só nesta aba e some quando você fechar. Não mande este código para ninguém."), er, el("div.acoes", b));
-  }
-  return { pagina, soltar, seguir, atualizar: () => pintar() };
+  return { pagina, soltar, atualizar: () => pintar() };
 }
 export const SINO = '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15z"/><path d="M10 20.500a2.200 2.200 0 0 0 4 0"/>';
