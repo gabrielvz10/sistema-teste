@@ -304,7 +304,7 @@ function cartao(it) {
     t.append(el("span", "tipo", "Audiência de custódia"), el("h3", null, c.autuado));
     top.append(t, el("span", "hora", c.horaAudiencia || "Sem hora"));
     const contr = c.contratanteNome ? c.contratanteNome + (c.parentesco ? " (" + c.parentesco + ")" : "") : "";
-    card.append(top, kv([["Valor", Number(c.valor) > 0 ? dinheiro(c.valor) : ""], ["Crime", c.crime], ["Processo", c.numeroProcesso], ["Estado", c.estadoNome], ["Fórum", c.forum], ["Contratante", contr], ["Telefone", c.telefone], ["Fechou", c.fechadoPor]]));
+    card.append(top, kv([["Valor", Number(c.valor) > 0 ? dinheiro(c.valor) : ""], ["Crime", c.crime], ["Processo", c.numeroProcesso], ["Estado", c.estadoNome], ["Fórum", c.forum], ["Contratante", contr], ["Telefone", c.telefone]]));
     const pg = pagamentoCust(c); if (pg) { const w = el("div"); w.appendChild(el("span", "pill " + pg[0], pg[1])); card.appendChild(w); }
     if (c.recado) card.appendChild(el("div", "nota", c.recado));
     const f = el("div", "item-foot"); f.appendChild(el("span", null, "Vem das Custódias"));

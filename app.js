@@ -2,7 +2,7 @@
 import { getAuth, onAuthStateChanged, signOut, entrarComo } from "./nuvem/firebase-auth.js";
 import { collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot } from "./nuvem/firebase-firestore.js";
 import { nivel, ehAdmin } from "./nuvem/regras.js";
-import { situacao, PRECO, dataBr, hoje } from "./nuvem/plano.js";
+import { situacao, PRECO, SUPORTE, dataBr, hoje, zap, foneOk } from "./nuvem/plano.js";
 import * as servidor from "./nuvem/servidor.js";
 import * as banco from "./nuvem/banco.js";
 
@@ -38,6 +38,7 @@ const TOOLS = [
 const PAGINAS = [
   ["comeco", "Primeiros passos", '<path d="M4 12l5 5L20 6"/>'], ["equipe", "Equipe", '<circle cx="9" cy="8" r="3.2"/><path d="M3 20v-1a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v1M17 8v6M20 11h-6"/>'],
   ["ajustes", "Ajustes", '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'], ["assinatura", "Assinatura", '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M14 15h3"/>'],
+  ["suporte", "Suporte", '<path d="M4 13a8 8 0 0 1 16 0"/><rect x="3" y="13" width="4" height="6" rx="1.5"/><rect x="17" y="13" width="4" height="6" rx="1.5"/><path d="M19 19a4 4 0 0 1-4 3h-2"/>'],
 ].map(([id, nome, d]) => ({ id, nome, d }));
 const FUNCOES = [
   ["advogado", "Advogado(a)", { virtual: 2, agenda: 2, custodias: 2, cobrancas: 2, raiox: 2, documentos: 2, pix: 2, pdf: 2 }],
@@ -77,13 +78,13 @@ function pronto() {
   else if (aberto === "ajustes") atualizarAjustes(); // never redrawn whole: it would throw away what is being typed
   else if (PAGINAS.some((p) => p.id === aberto) && !document.activeElement.closest("#pagina form") && !document.querySelector("dialog[open]")) desenhar();
 }
-const podeAbrir = (id) => TOOLS.some((t) => t.id === id) ? nivel(eu, id) > 0 : id === "assinatura" ? eu.papel === "dono" : PAGINAS.some((p) => p.id === id) && ehAdmin(eu);
+const podeAbrir = (id) => TOOLS.some((t) => t.id === id) ? nivel(eu, id) > 0 : id === "suporte" ? true : id === "assinatura" ? eu.papel === "dono" : PAGINAS.some((p) => p.id === id) && ehAdmin(eu);
 function menu(s) {
   const m = $("marca"); m.replaceChildren(esc.logo ? el("img", { src: esc.logo, alt: esc.nome }) : el("b", esc.nome));
   const botao = (x) => el("button.item", { onclick: () => abrir(x.id), "data-app": x.id }, svg(x.d), el("span", x.nome));
-  const fs1 = s.liberado ? TOOLS.filter((t) => podeAbrir(t.id)).map(botao) : [], as = PAGINAS.filter((p) => podeAbrir(p.id) && (s.liberado || p.id === "assinatura") && !(p.id === "comeco" && esc.comecou)).map(botao);
+  const fs1 = s.liberado ? TOOLS.filter((t) => podeAbrir(t.id)).map(botao) : [], as = PAGINAS.filter((p) => podeAbrir(p.id) && p.id !== "suporte" && (s.liberado || p.id === "assinatura") && !(p.id === "comeco" && esc.comecou)).map(botao);
   [...fs1, ...as].slice(0, 4).forEach((b) => b.classList.add("na-barra"));
-  $("menu-ferramentas").replaceChildren(...(fs1.length ? [el("div.lbl", "Escritório"), ...fs1] : [])); $("menu-admin").replaceChildren(...(as.length ? [el("div.lbl", "Administração"), ...as] : []));
+  $("menu-ferramentas").replaceChildren(...(fs1.length ? [el("div.lbl", "Escritório"), ...fs1] : [])); $("menu-admin").replaceChildren(...(as.length ? [el("div.lbl", "Administração"), ...as] : []), el("div.lbl", "Ajuda"), botao(PAGINAS.find((p) => p.id === "suporte")));
   $("nome-user").textContent = eu.nome; $("email-user").textContent = eu.email; $("av").textContent = inicial(eu.nome); marcar();
 }
 const marcar = () => document.querySelectorAll(".item[data-app]").forEach((b) => b.setAttribute("aria-current", b.dataset.app === aberto ? "page" : "false"));
@@ -95,14 +96,14 @@ function faixa(s) {
 }
 function abrir(id, forcar) {
   menuAberto(false); const s = situacao(ass);
-  if (!s.liberado) id = eu.papel === "dono" ? "assinatura" : "bloqueado"; else if (!podeAbrir(id)) id = (TOOLS.find((t) => podeAbrir(t.id)) || { id: "nada" }).id;
+  if (!s.liberado && id !== "suporte") id = eu.papel === "dono" ? "assinatura" : "bloqueado"; else if (!podeAbrir(id)) id = (TOOLS.find((t) => podeAbrir(t.id)) || { id: "nada" }).id;
   if (id === aberto && !forcar) return; aberto = id; marcar(); history.replaceState(null, "", "#" + id);
   const tool = TOOLS.some((t) => t.id === id), alvo = id === "virtual" && esc.modoVirtual === "simples" ? "virtual/simples.html" : id + "/index.html";
   $("quadro").hidden = !tool; $("pagina").hidden = tool; $("palco").scrollTop = 0;
   if (tool) { if (!$("quadro").src.endsWith("/" + alvo)) $("quadro").src = alvo; $("pagina").replaceChildren(); } else { $("quadro").src = "about:blank"; desenhar(); }
 }
 addEventListener("hashchange", () => eu && esc && abrir(location.hash.slice(1)));
-function desenhar() { const p = { comeco: pgComeco, equipe: pgEquipe, ajustes: pgAjustes, assinatura: pgAssinatura, bloqueado: pgBloqueado, nada: pgNada }[aberto]; const y = $("palco").scrollTop; $("pagina").replaceChildren(el("div.pagina", ...p())); $("palco").scrollTop = y; }
+function desenhar() { const p = { comeco: pgComeco, equipe: pgEquipe, ajustes: pgAjustes, assinatura: pgAssinatura, bloqueado: pgBloqueado, nada: pgNada, suporte: pgSuporte }[aberto]; const y = $("palco").scrollTop; $("pagina").replaceChildren(el("div.pagina", ...p())); $("palco").scrollTop = y; }
 function menuAberto(v) { $("side").classList.toggle("aberto", v); $("mais").setAttribute("aria-expanded", v); $("mais").replaceChildren(svg(v ? '<path d="M6 6l12 12M18 6L6 18"/>' : '<path d="M4 7h16M4 12h16M4 17h16"/>'), el("span", v ? "Fechar" : "Mais")); }
 $("mais").addEventListener("click", () => menuAberto(!$("side").classList.contains("aberto"))); menuAberto(false);
 document.addEventListener("click", (e) => { if ($("side").classList.contains("aberto") && !e.target.closest("#side")) menuAberto(false); });
@@ -121,7 +122,7 @@ async function telaEntrar() {
   const novo = url.has("assinar"), g = el("button.google", { onclick: escolherConta }); g.innerHTML = G; g.append(novo ? "Criar conta com o Google" : "Entrar com o Google");
   porta(el("div.cartao", el("p.produto", "Escritório Completo"), el("h1", novo ? "Crie a sua conta" : "Entre no seu escritório"),
     el("p.dica", novo ? "Use o seu e-mail do Google. É com ele que você vai entrar sempre." : "Use o e-mail que o escritório cadastrou."), g,
-    novo ? el("p.dica", "Já tem conta? ", el("button.link", { onclick: () => { url.delete("assinar"); telaEntrar(); } }, "Entrar")) : el("p.dica", "Ainda não tem escritório aqui? ", el("button.link", { onclick: () => { url.set("assinar", ""); telaEntrar(); } }, "Assinar por R$ 200 por mês"))));
+    novo ? el("p.dica", "Já tem conta? ", el("button.link", { onclick: () => { url.delete("assinar"); telaEntrar(); } }, "Entrar")) : el("p.dica", "Ainda não tem escritório aqui? ", el("button.link", { onclick: () => { url.set("assinar", ""); telaEntrar(); } }, "Criar conta"))));
 }
 async function escolherConta() { // stands in for Google's window
   const contas = (await banco.listar("acessos")).map((x) => x.dados); const nome = el("input", { autocomplete: "name", placeholder: "Ex.: Ana Martins" }), email = el("input", { type: "email", autocomplete: "email", placeholder: "Ex.: ana@gmail.com" }), er = erroBox();
@@ -142,9 +143,9 @@ function telaContratar() {
       el("p", "Se você trabalha em um escritório que já usa o sistema, peça para quem administra adicionar este e-mail. Assim que adicionarem, esta tela abre sozinha."),
       el("div.acoes", el("button.prim", { onclick: () => { url.set("assinar", ""); telaContratar(); } }, "Assinar para o meu escritório"), el("button", { onclick: () => signOut(auth) }, "Usar outro e-mail")))); return;
   }
-  const escritorio = el("input", { placeholder: "Ex.: Martins Advocacia" }), nome = el("input", { value: u.displayName || "" }), cidade = el("input", { placeholder: "Ex.: Vitória" }), uf = seletorUf(""), er = erroBox();
-  porta(el("form.cartao.largo", { noValidate: true, onsubmit: (e) => { e.preventDefault(); if (!escritorio.value.trim()) return mostrarErro(er, "Escreva o nome do escritório.", escritorio); if (!nome.value.trim()) return mostrarErro(er, "Escreva o seu nome.", nome); telaPagar({ escritorio: escritorio.value.trim(), nome: nome.value.trim(), cidade: cidade.value.trim(), uf: uf.value }); } },
-    el("p.produto", "Passo 1 de 2"), el("h1", "Seu escritório"), el("p.dica", "Conta: " + u.email + ". Dá para mudar tudo isso depois."), campo("Nome do escritório", escritorio), campo("Seu nome", nome), el("div.linha", campo("Cidade", cidade), campo("Estado", uf)), er,
+  const escritorio = el("input", { placeholder: "Ex.: Martins Advocacia" }), nome = el("input", { value: u.displayName || "" }), fone = el("input", { type: "tel", inputMode: "tel", autocomplete: "tel", placeholder: "(27) 99999-9999" }), cidade = el("input", { placeholder: "Ex.: Vitória" }), uf = seletorUf(""), er = erroBox();
+  porta(el("form.cartao.largo", { noValidate: true, onsubmit: (e) => { e.preventDefault(); if (!escritorio.value.trim()) return mostrarErro(er, "Escreva o nome do escritório.", escritorio); if (!nome.value.trim()) return mostrarErro(er, "Escreva o seu nome.", nome); if (!foneOk(fone.value)) return mostrarErro(er, "Escreva o seu WhatsApp com DDD. Exemplo: (27) 99999-9999", fone); telaPagar({ telefone: fone.value.trim(), escritorio: escritorio.value.trim(), nome: nome.value.trim(), cidade: cidade.value.trim(), uf: uf.value }); } },
+    el("p.produto", "Passo 1 de 2"), el("h1", "Seu escritório"), el("p.dica", "Conta: " + u.email + ". Dá para mudar tudo isso depois."), campo("Nome do escritório", escritorio), campo("Seu nome", nome), campo("Seu WhatsApp", fone, "Só o nosso suporte vê, para falar com você sobre a conta."), el("div.linha", campo("Cidade", cidade), campo("Estado", uf)), er,
     el("div.acoes", el("button.prim", { type: "submit" }, "Ir para o pagamento"), el("button", { onclick: () => signOut(auth) }, "Usar outro e-mail"))));
   escritorio.focus();
 }
@@ -152,7 +153,7 @@ const formas = (nome, atual) => [["cartao", "Cartão de crédito", "Cobra sozinh
 function telaPagar(d) {
   const er = erroBox(), ir = el("button.prim", { type: "submit" }, "Pagar R$ 200,00 (teste)");
   porta(el("form.cartao.largo", { onsubmit: async (e) => { e.preventDefault(); const forma = new FormData(e.target).get("forma"); ir.disabled = true; ir.textContent = "Confirmando o pagamento…"; await new Promise((ok) => setTimeout(ok, 900)); try { url.delete("assinar"); history.replaceState(null, "", location.pathname); aberto = ""; await servidor.contratar({ ...d, forma }); recado("Pagamento confirmado. O escritório está aberto."); } catch (x) { mostrarErro(er, x.message); ir.disabled = false; ir.textContent = "Pagar R$ 200,00 (teste)"; } } },
-    el("p.produto", "Passo 2 de 2"), el("h1", "Pagamento"), el("p.dica", "Pessoas ilimitadas e todas as ferramentas. Cancele quando quiser."), el("div.total", el("span", d.escritorio), el("b", "R$ 200,00 por mês")), el("div.pilha", formas("forma", "cartao")),
+    el("p.produto", "Passo 2 de 2"), el("h1", "Pagamento"), el("p.dica", "Todas as ferramentas, para toda a equipe. Cancele quando quiser."), el("div.total", el("span", d.escritorio), el("b", "R$ 200,00 por mês")), el("div.pilha", formas("forma", "cartao")),
     el("p.dica", "Teste: nenhum dinheiro é cobrado e nenhum cartão é pedido. No sistema pronto, aqui abre a página segura do banco."), er, el("div.acoes", ir, el("button", { onclick: telaContratar }, "Voltar"))));
 }
 
@@ -170,7 +171,7 @@ function pgComeco() {
 // ---------- team ----------
 const resumo = (p) => { if (p.papel === "dono") return "Contratou o sistema. Pode tudo."; if (p.papel === "admin") return "Administra: pode tudo, menos a assinatura."; const de = (n, t) => { const l = TOOLS.filter((x) => (Number((p.pode || {})[x.id]) || 0) === n).map((x) => x.nome); return l.length ? t + l.join(", ") : ""; }; return [de(2, "Usa: "), de(1, "Só vê: ")].filter(Boolean).join(". ") || "Sem acesso a nenhuma ferramenta."; };
 function pgEquipe() {
-  return [cabeca("Equipe", "Só entra no escritório quem está nesta lista. Não tem limite de pessoas.", el("button.prim", { onclick: () => editarPessoa() }, "Adicionar pessoa")),
+  return [cabeca("Equipe", "Só entra no escritório quem está nesta lista.", el("button.prim", { onclick: () => editarPessoa() }, "Adicionar pessoa")),
     el("div.bloco", el("div", equipe.map((p) => el("div.pessoa", el("div.av", inicial(p.nome)), el("div.quem", el("b", p.nome + (p.email === eu.email ? " (você)" : "")), el("small", p.email), el("small", p.entrou ? "Entrou em " + new Date(p.entrou).toLocaleDateString("pt-BR") : "Ainda não entrou")),
       el("small.pode", resumo(p)), el("div.acoes", p.papel !== "dono" && p.email !== eu.email ? [!p.entrou && el("button", { onclick: () => convite(p) }, "Convidar"), el("button", { onclick: () => editarPessoa(p) }, "Mudar")] : null))))),
     equipe.length > 1 ? el("div.bloco.so-teste", el("h2", "Só para testar"), el("p", "Veja o sistema como outra pessoa da equipe. Abre em outra aba, já dentro da conta dela."), el("div.acoes", equipe.filter((p) => p.email !== eu.email).map((p) => el("a.bt", { href: "app.html?como=" + encodeURIComponent(p.email), target: "_blank", rel: "noopener" }, "Entrar como " + p.nome.split(" ")[0])))) : null].filter(Boolean);
@@ -222,21 +223,34 @@ function pgAjustes() {
   const modos = el("div.modos"), pintarModos = () => modos.replaceChildren(modo("3d", "Escritório em 3D", "A equipe anda pelo escritório e senta no cinema para ver a audiência.", "v-cinema.webp"), modo("simples", "Só as audiências", "Uma tela para transmitir, assistir e gravar. Sem bonequinhos.", "v-simples.webp"));
   atualizarAjustes = () => { pintarLogo(); pintarModos(); }; atualizarAjustes();
   return [cabeca("Ajustes", "O que você preenche aqui entra sozinho nas ferramentas."), f1, f2, f3,
-    el("div.bloco", { id: "sec-virtual" }, el("h2", "Virtual"), el("p.dica", "Vale para o escritório inteiro. Dá para trocar quando quiser."), modos)];
+    el("div.bloco", { id: "sec-virtual" }, el("h2", "Virtual"), el("p.dica", "Vale para toda a equipe. Dá para trocar quando quiser."), modos)];
 }
 
 // ---------- plan ----------
 function pgAssinatura() {
   const s = situacao(ass), cor = { ativa: "ok", atrasada: "warn", cancelada: "warn" }[s.id] || "bad", f = { cartao: "Cartão de crédito", pix: "Pix" }, deve = ["atrasada", "bloqueada", "encerrada"].includes(s.id) || s.venceHoje;
   const pagar = async (forma) => { try { await servidor.pagar(forma); recado("Pagamento confirmado. Tudo liberado."); } catch (e) { falhou(e); } };
-  const cobrar = !ass.travada && deve && el("div.bloco", el("h2", s.liberado ? "Mensalidade em aberto" : "Pague para reabrir o escritório"), el("p", s.liberado ? (s.venceHoje ? "Vence hoje." : "Se não for paga, o escritório fecha em " + dataBr(s.bloqueiaEm) + ".") + " Assim que o pagamento cai, tudo volta ao normal sozinho." : "Nada foi apagado. Assim que o pagamento cair, a equipe inteira volta a entrar."), el("div.acoes", el("button.prim", { onclick: () => pagar("cartao") }, "Pagar com cartão (teste)"), el("button", { onclick: () => pagar("pix") }, "Pagar com Pix (teste)")));
+  const cobrar = !ass.travada && deve && el("div.bloco", el("h2", s.liberado ? "Mensalidade em aberto" : "Pague para reabrir o escritório"), el("p", s.liberado ? (s.venceHoje ? "Vence hoje." : "Se não for paga, o escritório fecha em " + dataBr(s.bloqueiaEm) + ".") + " Assim que o pagamento cai, tudo volta ao normal sozinho." : "Nada foi apagado. Assim que o pagamento cair, a equipe volta a entrar."), el("div.acoes", el("button.prim", { onclick: () => pagar("cartao") }, "Pagar com cartão (teste)"), el("button", { onclick: () => pagar("pix") }, "Pagar com Pix (teste)")));
   const cancelar = el("button.perigo", { onclick: () => { if (cancelar.dataset.certeza) return servidor.cancelar(true).then(() => recado("Assinatura cancelada."), falhou); cancelar.dataset.certeza = 1; cancelar.textContent = "Sim, cancelar a assinatura"; } }, "Cancelar assinatura");
-  return [cabeca("Assinatura", "Um valor só para o escritório inteiro."), ass.travada && el("div.bloco", el("h2", "Escritório bloqueado"), el("p", "O acesso foi bloqueado pelo suporte do sistema. Fale com o suporte para reabrir.")), cobrar,
-    el("div.bloco", el("div.cabeca", el("h2", "Escritório inteiro, " + real(PRECO) + " por mês"), el("span.selo." + cor, s.nome)),
+  return [cabeca("Assinatura", "Seu plano, os pagamentos e o seu contato."), ass.travada && el("div.bloco", el("h2", "Escritório bloqueado"), el("p", "O acesso foi bloqueado pelo suporte do sistema. Fale com o suporte para reabrir."), el("div.acoes", el("button.prim", { onclick: () => abrir("suporte") }, "Falar com o suporte"))), cobrar,
+    el("div.bloco", el("div.cabeca", el("h2", real(PRECO) + " por mês"), el("span.selo." + cor, s.nome)),
       el("dl.dados", [["Próxima cobrança", ass.cancelada ? "Nenhuma" : dataBr(ass.proxima)], ["Forma de pagamento", f[ass.forma]], ["Cliente desde", dataBr(ass.desde)], ["Pessoas na equipe", String(equipe.length)]].map(([a, b]) => el("div", el("dt", a), el("dd", b)))),
       s.liberado && el("div.acoes", el("button", { onclick: () => servidor.trocarForma(ass.forma === "pix" ? "cartao" : "pix").then(() => recado("Forma de pagamento trocada."), falhou) }, "Trocar para " + (ass.forma === "pix" ? "cartão" : "Pix")), ass.cancelada ? el("button.prim", { onclick: () => servidor.cancelar(false).then(() => recado("Assinatura reativada."), falhou) }, "Reativar assinatura") : cancelar)),
+    contato(),
     el("div.bloco", el("h2", "Pagamentos"), el("table", el("thead", el("tr", ["Dia", "Forma", "Valor"].map((t) => el("th", t)))), el("tbody", [...ass.pagamentos].reverse().map((p) => el("tr", el("td", dataBr(p.em)), el("td", f[p.forma]), el("td", real(p.valor))))))),
     el("div.bloco.so-teste", el("h2", "Só para testar"), el("p", "Veja o que o sistema faz sozinho em cada caso."), el("div.acoes", [["vence", "Chegou o dia de cobrar"], ["atrasa", "O pagamento não caiu"], ["bloqueia", "6 dias sem pagar"]].map(([k, t]) => el("button", { onclick: () => servidor.simular(k).then(() => recado(k === "vence" && ass.forma === "cartao" ? "O cartão foi cobrado sozinho. Veja em Pagamentos." : "Simulado."), falhou) }, t))))].filter(Boolean);
+}
+function contato() {
+  const t = el("input", { type: "tel", inputMode: "tel", value: ass.telefone || "", placeholder: "(27) 99999-9999" }), er = erroBox();
+  return el("form.bloco", { noValidate: true, onsubmit: (e) => { e.preventDefault(); if (!foneOk(t.value)) return mostrarErro(er, "Escreva o WhatsApp com DDD. Exemplo: (27) 99999-9999", t); mostrarErro(er, ""); document.activeElement.blur(); servidor.mudarTelefone(t.value).then(() => recado("Contato salvo."), falhou); } },
+    el("h2", "Seu contato"), el("p.dica", "Só o nosso suporte vê, para falar com você sobre a conta. E-mail: " + eu.email), el("div.linha", campo("WhatsApp", t)), er, el("div", el("button", { type: "submit" }, "Salvar contato")));
+}
+function pgSuporte() {
+  const oi = "Olá! Sou " + eu.nome + ", do escritório " + esc.nome + ". Preciso de ajuda com o sistema.", s = SUPORTE;
+  const linha = (t, v, a, c) => el("div.canal", el("div", el("h2", t), el("p", v)), el("div.acoes", a, el("button", { onclick: () => copiar(v, c) }, "Copiar")));
+  return [cabeca("Suporte", "Precisa de ajuda com o sistema? Fale com a gente."),
+    el("div.bloco", linha("WhatsApp", s.whatsapp, el("a.bt.prim", { href: zap(s.whatsapp, oi), target: "_blank", rel: "noopener" }, "Abrir conversa"), "Número copiado."),
+      linha("E-mail", s.email, el("a.bt", { href: "mailto:" + s.email + "?subject=" + encodeURIComponent("Ajuda: " + esc.nome) + "&body=" + encodeURIComponent(oi) }, "Escrever e-mail"), "E-mail copiado."))];
 }
 const pgBloqueado = () => [cabeca("O escritório está fechado no momento", "Fale com quem administra o escritório. Assim que a assinatura for resolvida, esta tela abre sozinha. Nada foi apagado.")];
 const pgNada = () => [cabeca("Nenhuma ferramenta liberada", "Peça para quem administra o escritório liberar o que você precisa usar.")];

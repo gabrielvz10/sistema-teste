@@ -116,8 +116,9 @@ dialog::backdrop { background: rgba(8, 12, 22, 0.55); }
         <h2>Pronto para mandar</h2>
         <div class="previa"><img id="r-img" alt="Imagem com a mensagem e o QR Code"></div>
         <div class="passo"><span class="n">1</span><div class="t">
+          <button class="primary" type="button" id="btn-mandar-img" hidden>Enviar mensagem com QR Code</button>
           <button class="primary" type="button" id="btn-copiar-img">Copiar mensagem com QR Code</button>
-          <span class="hint">Cole no WhatsApp do cliente (Ctrl+V). Vai a imagem acima, com a mensagem e o QR Code.</span>
+          <span class="hint" id="dica-img">Cole no WhatsApp do cliente (Ctrl+V). Vai a imagem acima, com a mensagem e o QR Code.</span>
         </div></div>
         <div class="passo"><span class="n">2</span><div class="t">
           <button class="primary" type="button" id="btn-copiar-cod">Copiar código Pix</button>
@@ -301,6 +302,14 @@ $("form").addEventListener("submit", (ev) => {
 });
 $("f-valor").addEventListener("blur", () => { const v = lerValor($("f-valor").value); if (v > 0) $("f-valor").value = brl(v); });
 
+// on the phone, the share menu takes the picture straight to WhatsApp
+if (matchMedia("(pointer: coarse)").matches && navigator.canShare && navigator.canShare({ files: [new File(["x"], "pix.png", { type: "image/png" })] })) {
+  $("btn-mandar-img").hidden = false; $("btn-copiar-img").classList.remove("primary"); $("btn-copiar-img").textContent = "Copiar em vez de enviar";
+  $("dica-img").textContent = "Escolha o WhatsApp e o cliente. Vai a imagem acima, com a mensagem e o QR Code.";
+}
+$("btn-mandar-img").addEventListener("click", () => atual.canvas.toBlob(async (blob) => {
+  try { await navigator.share({ files: [new File([blob], "pix.png", { type: "image/png" })] }); } catch (e) { if (!e || e.name !== "AbortError") toast("Não consegui abrir o envio. Use o botão de copiar."); }
+}));
 $("btn-copiar-img").addEventListener("click", () => {
   atual.canvas.toBlob(async (blob) => {
     try { await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]); toast("Copiado. Cole no WhatsApp do cliente."); }

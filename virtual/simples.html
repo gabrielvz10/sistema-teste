@@ -49,7 +49,7 @@ html, body { height: 100%; } body { margin: 0; overflow: auto; background: var(-
 <script type="module">
 import { $, el, estado, online, montarInterface, conectar } from "./comum.js";
 import { ligarTelao, clicarTelao, alternarGravacao, situacaoDoVideo, transmitindo } from "./telao.js";
-const pode = window.Acesso.nivel("virtual") >= 2, v = $("video"); let som = false;
+const nivel = window.Acesso.nivel("virtual") >= 2, daqui = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia), pode = nivel && daqui, v = $("video"); let som = false;
 montarInterface("");
 $("sub").textContent = pode ? "Uma pessoa transmite a tela. A equipe assiste daqui." : "Quando alguém transmitir, a imagem aparece aqui sozinha.";
 $("b-transmitir").hidden = !pode;
@@ -69,7 +69,7 @@ function ver() {
   if (minha) { v.muted = true; som = false; } if (tem && v.paused) v.play().catch(() => {});
   v.style.visibility = tem ? "" : "hidden"; $("vazio").hidden = tem; $("pe").hidden = !(minha || s.vivo);
   $("v-titulo").textContent = s.vivo || minha ? (s.denovo ? "Sem imagem" : "Conectando…") : "Nenhuma audiência agora";
-  $("v-texto").textContent = s.vivo ? s.mensagem : pode ? "Entre na audiência pelo Zoom, Teams ou Meet e clique em Transmitir audiência." : "Pode deixar esta tela aberta. Ela começa sozinha.";
+  $("v-texto").textContent = s.vivo ? s.mensagem : pode ? "Entre na audiência pelo Zoom, Teams ou Meet e clique em Transmitir audiência." : nivel ? "Pelo celular você assiste. Para transmitir, abra esta página no computador." : "Pode deixar esta tela aberta. Ela começa sozinha.";
   $("b-denovo").hidden = !s.denovo;
   $("quem-e").textContent = minha ? "Você está transmitindo" : s.vivo ? s.vivo.nome + " está transmitindo" : "";
   const g = $("b-gravar"); g.hidden = !s.podeGravar || !tem; g.textContent = s.gravando ? "Parar gravação " + s.tempo(s.gravando) : "Gravar"; g.classList.toggle("gravando", !!s.gravando);

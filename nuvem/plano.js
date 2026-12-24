@@ -1,4 +1,9 @@
 // The one plan, and what each payment situation means.
+// Where customers ask for help. Changed in the seller's panel; this is what shows until then.
+export const SUPORTE = { email: "suporte@exemplo.com", whatsapp: "(27) 99999-0000" };
+export const foneOk = (t) => { const n = (t || "").replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, ""); return n.length === 10 || n.length === 11; };
+export const foneBr = (t) => { const n = (t || "").replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, ""); return n.length < 10 ? t : "(" + n.slice(0, 2) + ") " + n.slice(2, -4) + "-" + n.slice(-4); };
+export const zap = (t, texto) => "https://wa.me/55" + (t || "").replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "") + (texto ? "?text=" + encodeURIComponent(texto) : "");
 export const PRECO = 200, TOLERANCIA = 5; // days late before the office is blocked
 const z = (n) => String(n).padStart(2, "0");
 export const iso = (d) => d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate());

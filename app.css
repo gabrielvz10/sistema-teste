@@ -72,6 +72,7 @@ dialog { border: 1px solid var(--line); border-radius: 16px; background: var(--s
 .convite { white-space: pre-wrap; padding: 14px; border-radius: 10px; background: var(--bg); font-size: 14px; overflow-wrap: anywhere; }
 .toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 100; background: #f3f5fa; color: #141b2d; padding: 11px 18px; border-radius: 10px; font-weight: 600; max-width: calc(100vw - 32px); }
 
+.canal { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; } .canal + .canal { border-top: 1px solid var(--line); padding-top: 18px; margin-top: 2px; } .canal p { margin: 4px 0 0; font-size: 19px; overflow-wrap: anywhere; }
 html[data-tema="claro"] .toast { background: #141b2d; color: #fff; }
 
 @media (max-width: 760px) {
@@ -88,3 +89,8 @@ html[data-tema="claro"] .toast { background: #141b2d; color: #fff; }
   .adv { grid-template-columns: 1fr 1fr; } .adv > :first-child { grid-column: 1 / -1; } .cabeca > button { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+#menu-admin .item + .lbl { margin-top: 14px; }
+
+/* Phone: easy to read and to tap; 16px fields keep the iPhone from zooming in. */
+@media (max-width: 760px) { input:not([type=radio]):not([type=checkbox]), select, textarea { font-size: 16px !important; } button, .bt { min-height: 44px !important; } .side:not(.aberto) .item, #mais { font-size: 12px; } .dados { grid-template-columns: 1fr 1fr; gap: 16px; } td a { min-height: 40px; display: flex !important; align-items: center; width: fit-content; } }

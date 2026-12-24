@@ -1,17 +1,17 @@
 // TEST MODE stand-in for the automatic service (in the real system: Cloudflare + Asaas). It opens the office when the
 // payment is confirmed, renews, blocks and unblocks by itself. Screens only ask; they never write a subscription.
 import { ler, gravar, listar } from "./banco.js";
-import { PRECO, hoje, somaDias, maisUmMes, situacao } from "./plano.js";
+import { PRECO, foneBr, hoje, somaDias, maisUmMes, situacao } from "./plano.js";
 import { getAuth } from "./firebase-auth.js";
 const eu = () => getAuth().currentUser;
 const erro = (m) => { throw new Error(m); };
 async function meuEscritorio() { const u = eu(), a = u && await ler("acessos/" + u.email); if (!a || a.papel !== "dono") erro("Só quem contratou pode mexer na assinatura."); return a.escritorio; }
 
-export async function contratar({ escritorio, nome, cidade, uf, forma }) {
+export async function contratar({ escritorio, nome, telefone, cidade, uf, forma }) {
   const u = eu(); if (!u) erro("Entre primeiro."); if (await ler("acessos/" + u.email)) erro("Este e-mail já está em um escritório.");
   const id = "e" + crypto.randomUUID().replace(/-/g, "").slice(0, 18), h = hoje();
   await gravar("escritorios/" + id, { nome: escritorio, dono: u.email, cidade, uf, logo: "", modoVirtual: "", telefone: "", email: u.email, endereco: "", pix: null, advogados: [], criadoEm: new Date().toISOString() });
-  await gravar("assinaturas/" + id, { forma, dia: Number(h.slice(8)), desde: h, proxima: maisUmMes(h), cancelada: false, travada: false, recusado: false, pagamentos: [{ em: h, valor: PRECO, forma }] });
+  await gravar("assinaturas/" + id, { telefone: foneBr(telefone || ""), forma, dia: Number(h.slice(8)), desde: h, proxima: maisUmMes(h), cancelada: false, travada: false, recusado: false, pagamentos: [{ em: h, valor: PRECO, forma }] });
   await gravar("acessos/" + u.email, { email: u.email, nome, escritorio: id, papel: "dono", pode: {}, entrou: new Date().toISOString(), criadoEm: new Date().toISOString() });
 }
 const mudar = async (id, f) => { const a = await ler("assinaturas/" + id); const n = { ...a, ...f(a) }; await gravar("assinaturas/" + id, n); return n; };
@@ -19,6 +19,7 @@ const receber = (a) => { const base = situacao(a).atraso > 5 || situacao(a).id =
 export async function pagar(forma) { const id = await meuEscritorio(); await mudar(id, (a) => ({ ...receber({ ...a, forma: forma || a.forma }), forma: forma || a.forma })); }
 export async function trocarForma(forma) { await mudar(await meuEscritorio(), () => ({ forma, recusado: false })); }
 export async function cancelar(sim) { await mudar(await meuEscritorio(), () => ({ cancelada: sim })); }
+export async function mudarTelefone(t) { await mudar(await meuEscritorio(), () => ({ telefone: foneBr(t) })); } // of whoever signed up, so the seller can reach them
 // What the service does every day by itself: charges the cards that are due.
 export async function rodarCobrancas() { for (const { id, dados: a } of await listar("assinaturas")) if (a.forma === "cartao" && !a.cancelada && !a.travada && !a.recusado && a.proxima <= hoje()) await mudar(id, receber); }
 
@@ -35,6 +36,6 @@ export async function simular(oque) {
 // It shows offices and payments only. Nothing in here opens a client, a hearing or a contract of an office.
 export async function painel() {
   const [es, as, ps] = await Promise.all([listar("escritorios"), listar("assinaturas"), listar("acessos")]);
-  return es.map(({ id, dados: e }) => { const a = (as.find((x) => x.id === id) || {}).dados, g = ps.filter((p) => p.dados.escritorio === id), d = g.find((p) => p.dados.papel === "dono"); return { id, nome: e.nome, cidade: [e.cidade, e.uf].filter(Boolean).join("/"), dono: d ? d.dados.nome : "", email: e.dono, pessoas: g.length, assinatura: a, situacao: situacao(a), visto: g.map((p) => p.dados.entrou || "").sort().pop() }; });
+  return es.map(({ id, dados: e }) => { const a = (as.find((x) => x.id === id) || {}).dados, g = ps.filter((p) => p.dados.escritorio === id), d = g.find((p) => p.dados.papel === "dono"); return { id, nome: e.nome, cidade: [e.cidade, e.uf].filter(Boolean).join("/"), dono: d ? d.dados.nome : "", email: e.dono, telefone: (a || {}).telefone || "", pessoas: g.length, assinatura: a, situacao: situacao(a), visto: g.map((p) => p.dados.entrou || "").sort().pop() }; });
 }
 export const travar = (id, sim) => mudar(id, () => ({ travada: sim }));
