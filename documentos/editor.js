@@ -27,7 +27,7 @@ export function editor(host, o) {
   }
   async function podeSair(n) {
     if (passo === 0) { if (texto && !(await lerTexto())) return false; if (!E.d) return falha("Envie o seu Word ou escreva o texto para continuar."); if (!E.nome.trim()) { falha("Dê um nome para o modelo."); return false; } }
-    if (n === 3 && !E.campos.length) return falha("Marque pelo menos uma coisa que muda. Exemplo: o nome do cliente."); return true;
+    if (n === 3 && !E.campos.length) return falha(E.fora.size ? "Marque pelo menos uma coisa que muda. Na lista, clique em Muda no nome do cliente." : "Marque pelo menos uma coisa que muda. Exemplo: o nome do cliente."); return true;
   }
 
   // ---------- 1. the document ----------
@@ -92,10 +92,13 @@ export function editor(host, o) {
   function abrirCampo(id) { const c = acha(id); sel = { campo: id }; form = { ...c, opcoes: [...(c.opcoes || [])], aberto: true }; repintar(); }
   const soltar = () => { sel = form = null; repintar(); };
 
+  const curto = (t) => (t.length > 46 ? t.slice(0, 44) + "…" : t);
   function pintarPainel(sug) {
+    const negados = E.fora.size ? achados(E.d, new Set()).filter((s) => E.fora.has(s.k)) : []; // a "no" can always be taken back
     const conta = usados(E.d); E.campos = E.campos.filter((c) => conta.has(c.id)); const ordem = [...conta.keys()]; E.campos.sort((a, b) => ordem.indexOf(a.id) - ordem.indexOf(b.id)); painel.className = "lado-a" + (sel ? " com-sel" : ""); if (form) { painel.replaceChildren(form.aberto ? ficha() : barra()); return; }
     painel.replaceChildren(...[el("div.ed-dito", el("h3", "O que muda de um cliente para outro?"), el("p", cel() ? "Toque em uma palavra do texto, como o nome do cliente. Para pegar mais de uma, toque também na última." : "Clique em uma palavra do documento, como o nome do cliente. Para pegar mais de uma, passe o mouse segurando por cima delas.")),
-      sug.length > 0 && el("div.achei", el("b", sug.length === 1 ? "Achei 1 dado que costuma mudar" : "Achei " + sug.length + " dados que costumam mudar"), el("ul", sug.map((s) => el("li", el("div", el("span", s.texto.length > 46 ? s.texto.slice(0, 44) + "…" : s.texto), el("small", TIPOS[s.tipo].nome)), el("button", { onclick: () => { E.fora.add(s.k); repintar(); } }, "Não muda"), el("button.sim", { onclick: () => { marcarAchado(s.k); repintar(); } }, "Muda")))), sug.length > 1 && el("div", el("button.primary", { onclick: () => { for (const s of sug) marcarAchado(s.k); repintar(); recado("Pronto. Confira as perguntas criadas."); } }, "Todos mudam"))),
+      sug.length > 0 && el("div.achei", el("b", sug.length === 1 ? "Achei 1 dado que costuma mudar" : "Achei " + sug.length + " dados que costumam mudar"), el("ul", sug.map((s) => el("li", el("div", el("span", curto(s.texto)), el("small", TIPOS[s.tipo].nome)), el("button", { onclick: () => { E.fora.add(s.k); repintar(); } }, "Não muda"), el("button.sim", { onclick: () => { marcarAchado(s.k); repintar(); } }, "Muda")))), sug.length > 1 && el("div", el("button.primary", { onclick: () => { for (const s of sug) marcarAchado(s.k); repintar(); recado("Pronto. Confira as perguntas criadas."); } }, "Todos mudam"))),
+      negados.length > 0 && el("div.achei.negados", el("b", "Você disse que não muda"), el("ul", negados.map((s) => el("li", el("div", el("span", curto(s.texto)), el("small", TIPOS[s.tipo].nome)), el("button.sim", { onclick: () => { E.fora.delete(s.k); marcarAchado(s.k); falha(""); repintar(); } }, "Muda"))))),
       el("div.perg", el("b", "Perguntas deste modelo"), E.campos.length ? el("ul", E.campos.map((c) => el("li", el("button.linha", { onclick: () => abrirCampo(c.id) }, el("span", c.rotulo, el("small", TIPOS[c.tipo].nome + (conta.get(c.id) > 1 ? ", aparece " + conta.get(c.id) + " vezes" : ""))), el("em", "Mudar"))))) : el("p.dica", "Nenhuma ainda. O que você marcar aparece aqui e vira uma pergunta para quem for usar o modelo."))].filter(Boolean));
   }
   function marcarAchado(k) { const s = achados(E.d, E.fora).find((x) => x.k === k); if (!s) return; const r = E.campos.some((c) => c.rotulo === s.rotulo) ? nomeLivre(s.rotulo) : s.rotulo; criar({ tipo: s.tipo, rotulo: r, extenso: extensoDe(s.tipo, s.texto), livre: false }, s.texto); }
