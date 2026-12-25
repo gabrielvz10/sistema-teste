@@ -131,3 +131,6 @@ input[role="switch"] { appearance: none; width: 42px; height: 24px; border-radiu
 
 .so-nome { align-items: center; }
 .total b { white-space: nowrap; }
+
+.escolhe { border: 0; padding: 0; margin: 0; min-width: 0; } .escolhe legend { font-weight: 600; margin-bottom: 10px; padding: 0; } .escolhe .pilha { gap: 10px; }
+.total.segue { border-top: 0; } .total.segue b { font-size: 18px; }

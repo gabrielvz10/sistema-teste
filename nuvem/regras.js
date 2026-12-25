@@ -1,6 +1,6 @@
 // Who may read and write what. The same rules will be published in the real database, where nobody can go around them.
 import { ler } from "./banco.js";
-import { situacao } from "./plano.js";
+import { situacao, qualPlano } from "./plano.js";
 
 export const FERRAMENTAS = ["virtual", "agenda", "custodias", "prazos", "cobrancas", "raiox", "documentos", "pix", "pdf"];
 export const erro = (codigo) => Object.assign(new Error(codigo), { code: codigo });
@@ -24,6 +24,7 @@ export async function conferir(op, cam, eu, novo, antigo) {
     if (p[1] === email && op === "gravar" && antigo && ["papel", "escritorio", "pode", "email"].every((k) => JSON.stringify(novo[k]) === JSON.stringify(antigo[k]))) return; // my own name and last visit
     if (!ehAdmin(meu) || (antigo && (antigo.escritorio !== meu.escritorio || antigo.papel === "dono")) || p[1] === email) throw NEGADO();
     if (op === "gravar" && (novo.escritorio !== meu.escritorio || !["admin", "equipe"].includes(novo.papel))) throw NEGADO();
+    if (op === "gravar" && !antigo) { const a = await ler("assinaturas/" + meu.escritorio) || {}; if (qualPlano(a.plano) === "individual" || a.depois === "individual") throw NEGADO(); } // one person only
     return;
   }
   if (p[0] === "assinaturas") { if (op === "ler" && meu && p[1] === meu.escritorio) return; throw NEGADO(); } // only the payment service writes here

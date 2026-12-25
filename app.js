@@ -3,7 +3,7 @@ import { AREAS } from "./custodias/casos.js";
 import { getAuth, onAuthStateChanged, signOut, entrarComo } from "./nuvem/firebase-auth.js";
 import { collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot } from "./nuvem/firebase-firestore.js";
 import { nivel, ehAdmin } from "./nuvem/regras.js";
-import { situacao, PRECO, SUPORTE, dataBr, hoje, zap, foneOk } from "./nuvem/plano.js";
+import { situacao, diferenca, quando, somaDias, DIAS_TESTE, PLANOS, qualPlano, planoDe, SUPORTE, dataBr, hoje, zap, foneOk } from "./nuvem/plano.js";
 import * as servidor from "./nuvem/servidor.js";
 import * as banco from "./nuvem/banco.js";
 import { criarAvisos, SINO } from "./avisos.js";
@@ -63,6 +63,7 @@ onAuthStateChanged(auth, (u) => {
     if (primeira) {
       updateDoc(doc(fs, "acessos", u.email), { entrou: new Date().toISOString(), nome: novo.nome || u.displayName, uid: u.uid }).catch(console.error);
       await servidor.rodarCobrancas();
+      if (!eu) return; // left the account meanwhile
       parar.push(onSnapshot(doc(fs, "escritorios", eu.escritorio), (x) => { esc = { id: x.id, ...x.data() }; pronto(); }, falhou),
         onSnapshot(doc(fs, "assinaturas", eu.escritorio), (x) => { ass = x.data(); pronto(); }, falhou),
         onSnapshot(collection(fs, "acessos"), (x) => { equipe = x.docs.map((d) => d.data()).sort((a, b) => (b.papel === "dono") - (a.papel === "dono") || a.nome.localeCompare(b.nome)); pronto(); }, falhou));
@@ -136,7 +137,7 @@ async function telaEntrar() {
   const novo = url.has("assinar"), g = el("button.google", { onclick: escolherConta }); g.innerHTML = G; g.append(novo ? "Criar conta com o Google" : "Entrar com o Google");
   porta(el("div.cartao", el("p.produto", "Escritório Completo"), el("h1", novo ? "Crie a sua conta" : "Entre no seu escritório"),
     el("p.dica", novo ? "Use o seu e-mail do Google. É com ele que você vai entrar sempre." : "Use o e-mail que o escritório cadastrou."), g,
-    novo ? el("p.dica", "Já tem conta? ", el("button.link", { onclick: () => { url.delete("assinar"); telaEntrar(); } }, "Entrar")) : el("p.dica", "Ainda não tem escritório aqui? ", el("button.link", { onclick: () => { url.set("assinar", "mensal"); telaEntrar(); } }, "Criar conta"))));
+    novo ? el("p.dica", "Já tem conta? ", el("button.link", { onclick: () => { url.delete("assinar"); telaEntrar(); } }, "Entrar")) : el("p.dica", "Ainda não tem escritório aqui? ", el("button.link", { onclick: () => { url.set("assinar", "ilimitado"); telaEntrar(); } }, "Criar conta"))));
 }
 async function escolherConta() { // stands in for Google's window
   const contas = (await banco.listar("acessos")).map((x) => x.dados); const nome = el("input", { autocomplete: "name", placeholder: "Ex.: Ana Zumbalengo" }), email = el("input", { type: "email", autocomplete: "email", placeholder: "Ex.: ana@gmail.com" }), er = erroBox();
@@ -155,36 +156,51 @@ function telaContratar() {
   if (!url.has("assinar")) {
     porta(el("div.cartao", el("p.produto", "Escritório Completo"), el("h1", "Este e-mail ainda não está em nenhum escritório"), el("p.dica", u.email),
       el("p", "Se você trabalha em um escritório que já usa o sistema, peça para quem administra adicionar este e-mail. Assim que adicionarem, esta tela abre sozinha."),
-      el("div.acoes", el("button.prim", { onclick: () => { url.set("assinar", "mensal"); telaContratar(); } }, "Assinar para o meu escritório"), el("button", { onclick: () => signOut(auth) }, "Usar outro e-mail")))); return;
+      el("div.acoes", el("button.prim", { onclick: () => { url.set("assinar", "ilimitado"); telaContratar(); } }, "Começar teste grátis"), el("button", { onclick: () => signOut(auth) }, "Usar outro e-mail")))); return;
   }
   const escritorio = el("input", { placeholder: "Ex.: Zumbalengo Advocacia" }), nome = el("input", { value: u.displayName || "" }), fone = el("input", { type: "tel", inputMode: "tel", autocomplete: "tel", placeholder: "(27) 99999-9999" }), cidade = el("input", { placeholder: "Ex.: Vitória" }), uf = seletorUf(""), er = erroBox();
   porta(el("form.cartao.largo", { noValidate: true, onsubmit: (e) => { e.preventDefault(); if (!escritorio.value.trim()) return mostrarErro(er, "Escreva o nome do escritório.", escritorio); if (!nome.value.trim()) return mostrarErro(er, "Escreva o seu nome.", nome); if (!foneOk(fone.value)) return mostrarErro(er, "Escreva o seu WhatsApp com DDD. Exemplo: (27) 99999-9999", fone); telaPagar({ telefone: fone.value.trim(), escritorio: escritorio.value.trim(), nome: nome.value.trim(), cidade: cidade.value.trim(), uf: uf.value }); } },
     el("p.produto", "Passo 1 de 2"), el("h1", "Seu escritório"), el("p.dica", "Conta: " + u.email + ". Dá para mudar tudo isso depois."), campo("Nome do escritório", escritorio), campo("Seu nome", nome), campo("Seu WhatsApp", fone, "Só o nosso suporte vê, para falar com você sobre a conta."), el("div.linha", campo("Cidade", cidade), campo("Estado", uf)), er,
-    el("div.acoes", el("button.prim", { type: "submit" }, "Ir para o pagamento"), el("button", { onclick: () => signOut(auth) }, "Usar outro e-mail"))));
+    el("div.acoes", el("button.prim", { type: "submit" }, "Continuar"), el("button", { onclick: () => signOut(auth) }, "Usar outro e-mail"))));
   escritorio.focus();
 }
-const formas = (nome, atual) => [["cartao", "Cartão de crédito"], ["pix", "Pix"]].map(([v, t]) => el("label.opcao.so-nome", el("input", { type: "radio", name: nome, value: v, checked: v === atual }), el("b", t)));
-function telaPagar(d) {
-  const rotulo = "Pagar " + real(PRECO) + " (teste)", er = erroBox(), ir = el("button.prim", { type: "submit" }, rotulo);
-  porta(el("form.cartao.largo", { onsubmit: async (e) => { e.preventDefault(); const forma = new FormData(e.target).get("forma"); ir.disabled = true; ir.textContent = "Confirmando o pagamento…"; await new Promise((ok) => setTimeout(ok, 900)); try { url.delete("assinar"); history.replaceState(null, "", location.pathname); aberto = ""; await servidor.contratar({ ...d, forma }); recado("Pagamento confirmado. O escritório está aberto."); } catch (x) { mostrarErro(er, x.message); ir.disabled = false; ir.textContent = rotulo; } } },
-    el("p.produto", "Passo 2 de 2"), el("h1", "Pagamento"), el("p.dica", "Todas as ferramentas, para toda a equipe. Cancele quando quiser."), el("div.total", el("span", d.escritorio), el("b", real(PRECO) + " por mês")), el("div.pilha", formas("forma", "cartao")),
-    el("p.dica", "Teste: nenhum dinheiro é cobrado e nenhum cartão é pedido. No sistema pronto, aqui abre a página segura do banco."), er, el("div.acoes", ir, el("button", { onclick: telaContratar }, "Voltar"))));
+function telaPagar(d) { // the free trial: a credit card is always needed, and nothing is charged today
+  let plano = qualPlano(url.get("assinar")); const rotulo = "Começar teste grátis", er = erroBox(), ir = el("button.prim", { type: "submit" }, rotulo), depois = el("b"), dia = dataBr(somaDias(hoje(), DIAS_TESTE)), valor = () => { depois.textContent = real(PLANOS[plano].preco) + " por mês"; }; valor();
+  const planos = Object.entries(PLANOS).map(([v, p]) => el("label.opcao", el("input", { type: "radio", name: "plano", value: v, checked: v === plano, onchange: () => { plano = v; url.set("assinar", v); valor(); } }), el("div", el("b", p.nome + ", " + real(p.preco) + " por mês"), el("small", p.dica))));
+  porta(el("form.cartao.largo", { onsubmit: async (e) => { e.preventDefault(); ir.disabled = true; ir.textContent = "Conferindo o cartão…"; await new Promise((ok) => setTimeout(ok, 900)); try { url.delete("assinar"); history.replaceState(null, "", location.pathname); aberto = ""; await servidor.contratar({ ...d, plano }); recado("Teste grátis começou. O escritório está aberto."); } catch (x) { mostrarErro(er, x.message); ir.disabled = false; ir.textContent = rotulo; } } },
+    el("p.produto", "Passo 2 de 2"), el("h1", DIAS_TESTE + " dias grátis"), el("p.dica", "Use todas as ferramentas do plano. Para começar, é preciso um cartão de crédito."), el("fieldset.escolhe", el("legend", "Plano"), el("div.pilha", planos)),
+    el("div", el("div.total", el("span", "Hoje"), el("b", real(0))), el("div.total.segue", el("span", "A partir de " + dia), depois)), el("p.dica", "Se você cancelar durante o teste grátis, não paga nada. Se não cancelar, a mensalidade só é cobrada no cartão depois que os 3 dias grátis terminarem."),
+    el("p.dica", "Versão de teste: nenhum cartão é pedido e nada é cobrado. No sistema pronto, aqui abre a página segura para colocar o cartão."), er, el("div.acoes", ir, el("button", { onclick: telaContratar }, "Voltar"))));
 }
 
 // ---------- first steps ----------
 const cabeca = (t, p, b) => el("div.cabeca", el("div", el("h1", t), p && el("p", p)), b);
 function pgComeco() {
   const ps = [[(esc.areas || []).length > 0, "Escolha as áreas do escritório", "Cível, família, trabalhista, criminal… O cadastro dos casos se ajusta a elas.", "Escolher", () => { abrir("ajustes"); setTimeout(() => $("sec-areas").scrollIntoView(), 60); }],
-    [equipe.length > 1, "Chame a sua equipe", "Adicione o e-mail de cada pessoa e escolha o que ela pode fazer.", "Adicionar pessoas", () => abrir("equipe")],
-    [(esc.advogados || []).length > 0, "Complete os dados do escritório", "Logo e dados do escritório para o timbre, OAB de quem assina e o Pix das cobranças.", "Preencher dados", () => abrir("ajustes")]];
-  return [cabeca("Seu escritório está pronto", "Três ajustes rápidos e a equipe já pode usar."),
+    !sozinho() && [equipe.length > 1, "Chame a sua equipe", "Adicione o e-mail de cada pessoa e escolha o que ela pode fazer.", "Adicionar pessoas", () => abrir("equipe")],
+    [(esc.advogados || []).length > 0, "Complete os dados do escritório", "Logo e dados do escritório para o timbre, OAB de quem assina e o Pix das cobranças.", "Preencher dados", () => abrir("ajustes")]].filter(Boolean);
+  return [cabeca("Seu escritório está pronto", sozinho() ? "Dois ajustes rápidos e você já pode usar." : "Três ajustes rápidos e a equipe já pode usar."),
     el("div.bloco", el("div", ps.map(([ok, t, s, b, f], i) => el("div.passo" + (ok ? ".feito" : ""), el("i", ok ? "✓" : String(i + 1)), el("div", el("b", t), el("small", s)), el("button" + (ok ? "" : ps.findIndex((x) => !x[0]) === i ? ".prim" : ""), { onclick: f }, ok ? "Rever" : b))))),
     el("div", el("button.link", { onclick: () => updateDoc(doc(fs, "escritorios", esc.id), { comecou: true }).then(() => abrir("virtual"), falhou) }, ps.every((x) => x[0]) ? "Concluir e tirar do menu" : "Fazer depois e tirar do menu"))];
 }
 
 // ---------- team ----------
 const resumo = (p) => { if (p.papel === "dono") return "Contratou o sistema. Pode tudo."; if (p.papel === "admin") return "Administra: pode tudo, menos a assinatura."; const de = (n, t) => { const l = TOOLS.filter((x) => nivel(p, x.id) === n).map((x) => x.nome); return l.length ? t + l.join(", ") : ""; }; return [de(3, "Usa e cria modelos: "), de(2, "Usa: "), de(1, "Só vê: ")].filter(Boolean).join(". ") || "Sem acesso a nenhuma ferramenta."; };
+const sozinho = () => qualPlano(ass.plano) === "individual";
+// Moving up is paid right away (only the difference), moving down waits for the next charge: the office never uses more than it paid for.
+function mudarDePlano(titulo) {
+  const s = situacao(ass), teste = s.id === "teste", ir = (para, texto, ok, classe) => { const b = el("button" + (classe || ""), { onclick: () => { b.disabled = true; servidor.mudarPlano(para).then(() => recado(ok), (e) => { b.disabled = false; recado(e.message); }); } }, texto); return el("div.acoes", b); };
+  const bloco = (t, ...f) => el("div.bloco", el("h2", titulo || t), ...f), cheio = real(PLANOS.ilimitado.preco), um = real(PLANOS.individual.preco);
+  if (ass.cancelada || !s.liberado) return titulo ? bloco("", el("p", "Reative a assinatura para mudar de plano."), el("div.acoes", el("button", { onclick: () => abrir("assinatura") }, "Ver assinatura"))) : null;
+  if (ass.depois === "individual") return bloco("Mudança de plano", el("p", "Você passa para o Individual em " + dataBr(ass.proxima) + ", por " + um + " por mês. Até lá, continua no Ilimitado, que já está pago."), ir("ilimitado", "Continuar no Ilimitado", "Você continua no Ilimitado."));
+  if (!sozinho()) return equipe.length > 1 ? null : bloco("Mudar para o Individual", el("p", teste ? "Para uma pessoa só. Quando o teste acabar, a mensalidade será de " + um + "." : "Para uma pessoa só, por " + um + " por mês. A mudança vale a partir de " + dataBr(ass.proxima) + ". Até lá, você continua no Ilimitado, que já está pago."), ir("individual", "Mudar para o Individual", teste ? "Plano trocado." : "Mudança marcada para " + dataBr(ass.proxima) + "."));
+  if (teste) return bloco("Mudar para o Ilimitado", el("p", "Coloque quantas pessoas quiser na equipe. No teste grátis a troca não custa nada. Quando o teste acabar, a mensalidade será de " + cheio + "."), ir("ilimitado", "Mudar para o Ilimitado", "Plano trocado. Já pode chamar a equipe.", ".prim"));
+  if (s.id !== "ativa" || s.venceHoje) return bloco("Mudar para o Ilimitado", el("p", "Pague a mensalidade em aberto antes de mudar de plano."), titulo && el("div.acoes", el("button.prim", { onclick: () => abrir("assinatura") }, "Ver assinatura")));
+  const d = diferenca(ass);
+  return bloco("Mudar para o Ilimitado", el("p", "Coloque quantas pessoas quiser na equipe. Hoje você paga só a diferença de " + (d.dias === 1 ? "1 dia que falta" : d.dias + " dias que faltam") + " até a próxima cobrança: " + real(d.valor) + ". Depois, " + cheio + " por mês. A equipe é liberada assim que o pagamento cai."), ir("ilimitado", "Pagar " + real(d.valor) + " e mudar (teste)", "Pagamento confirmado. Já pode chamar a equipe.", ".prim"));
+}
 function pgEquipe() {
+  if (sozinho() || ass.depois === "individual") return [cabeca("Equipe", sozinho() ? "O seu plano é o Individual, para uma pessoa só." : "Você pediu para mudar para o Individual, que é para uma pessoa só."), eu.papel === "dono" ? mudarDePlano("Quer chamar mais gente?") : el("div.bloco", el("p", "Peça para quem contratou mudar para o plano Ilimitado."))];
   return [cabeca("Equipe", "Só entra no escritório quem está nesta lista.", el("button.prim", { onclick: () => editarPessoa() }, "Adicionar pessoa")),
     el("div.bloco", el("div", equipe.map((p) => el("div.pessoa", el("div.av", inicial(p.nome)), el("div.quem", el("b", p.nome + (p.email === eu.email ? " (você)" : "")), el("small", p.email), el("small", p.entrou ? "Entrou em " + new Date(p.entrou).toLocaleDateString("pt-BR") : "Ainda não entrou")),
       el("small.pode", resumo(p)), el("div.acoes", p.papel !== "dono" && p.email !== eu.email ? [!p.entrou && el("button", { onclick: () => convite(p) }, "Convidar"), el("button", { onclick: () => editarPessoa(p) }, "Mudar")] : null))))),
@@ -242,17 +258,19 @@ function pgAjustes() {
 
 // ---------- plan ----------
 function pgAssinatura() {
-  const s = situacao(ass), cor = { ativa: "ok", atrasada: "warn", cancelada: "warn" }[s.id] || "bad", f = { cartao: "Cartão de crédito", pix: "Pix" }, deve = ["atrasada", "bloqueada", "encerrada"].includes(s.id) || s.venceHoje;
+  const s = situacao(ass), cor = { ativa: "ok", teste: "ok", cobrando: "warn", atrasada: "warn", cancelada: "warn" }[s.id] || "bad", f = { cartao: "Cartão de crédito", pix: "Pix" }, deve = ["atrasada", "bloqueada", "encerrada"].includes(s.id) || s.venceHoje;
   const pagar = async (forma) => { try { await servidor.pagar(forma); recado("Pagamento confirmado. Tudo liberado."); } catch (e) { falhou(e); } };
-  const cobrar = !ass.travada && deve && el("div.bloco", el("h2", s.liberado ? "Pagamento em aberto" : "Pague para reabrir o escritório"), el("p", s.liberado ? (s.venceHoje ? "Vence hoje." : "Sem o pagamento, o escritório fecha em " + dataBr(s.bloqueiaEm) + ".") + " Assim que o pagamento cai, tudo volta ao normal sozinho." : "Nada foi apagado. Assim que o pagamento cair, a equipe volta a entrar."), el("div.acoes", el("button.prim", { onclick: () => pagar("cartao") }, "Pagar com cartão (teste)"), el("button", { onclick: () => pagar("pix") }, "Pagar com Pix (teste)")));
-  const cancelar = el("button.perigo", { onclick: () => { if (cancelar.dataset.certeza) return servidor.cancelar(true).then(() => recado("Assinatura cancelada."), falhou); cancelar.dataset.certeza = 1; cancelar.textContent = "Sim, cancelar a assinatura"; } }, "Cancelar assinatura");
+  const cobrar = !ass.travada && deve && el("div.bloco", el("h2", s.liberado ? "Pagamento em aberto" : "Pague para reabrir o escritório"), el("p", s.liberado ? (s.venceHoje ? "Vence hoje." : "Sem o pagamento, o escritório fecha em " + dataBr(s.bloqueiaEm) + ".") + " Assim que o pagamento cai, tudo volta ao normal sozinho." : (ass.teste ? "O teste grátis acabou. O plano " + planoDe(ass).nome + " custa " + real(planoDe(ass).preco) + " por mês. " : "") + "Nada foi apagado. Assim que o pagamento cair, o escritório abre de novo."), el("div.acoes", el("button.prim", { onclick: () => pagar("cartao") }, "Pagar com cartão (teste)"), el("button", { onclick: () => pagar("pix") }, "Pagar com Pix (teste)")));
+  const cancelar = el("button.perigo", { onclick: () => { if (cancelar.dataset.certeza) return servidor.cancelar(true).then(() => recado(s.id === "teste" ? "Teste cancelado. Nada será cobrado." : "Assinatura cancelada."), falhou); cancelar.dataset.certeza = 1; cancelar.textContent = s.id === "teste" ? "Sim, cancelar o teste" : "Sim, cancelar a assinatura"; } }, s.id === "teste" ? "Cancelar teste grátis" : "Cancelar assinatura");
   return [cabeca("Assinatura", "Seu plano, os pagamentos e o seu contato."), ass.travada && el("div.bloco", el("h2", "Escritório bloqueado"), el("p", "O acesso foi bloqueado pelo suporte do sistema. Fale com o suporte para reabrir."), el("div.acoes", el("button.prim", { onclick: () => abrir("suporte") }, "Falar com o suporte"))), cobrar,
-    el("div.bloco", el("div.cabeca", el("h2", "Plano mensal"), el("span.selo." + cor, s.nome)),
-      el("dl.dados", [["Valor", real(PRECO) + " por mês"], ["Próxima cobrança", ass.cancelada ? "Não renova" : dataBr(ass.proxima)], ["Forma de pagamento", f[ass.forma]], ["Cliente desde", dataBr(ass.desde)]].map(([a, b]) => el("div", el("dt", a), el("dd", b)))),
-      s.liberado && el("div.acoes", el("button", { onclick: () => servidor.trocarForma(ass.forma === "pix" ? "cartao" : "pix").then(() => recado("Forma de pagamento trocada."), falhou) }, "Trocar para " + (ass.forma === "pix" ? "cartão" : "Pix")), ass.cancelada ? el("button.prim", { onclick: () => servidor.cancelar(false).then(() => recado("Assinatura reativada."), falhou) }, "Reativar assinatura") : cancelar)),
+    el("div.bloco", el("div.cabeca", el("h2", "Plano " + planoDe(ass).nome), el("span.selo." + cor, s.nome)),
+      el("dl.dados", [["Valor", real(planoDe(ass).preco) + " por mês"], ["Pessoas", sozinho() ? "Só você" : "Ilimitadas"], ass.teste && ["Teste grátis até", quando(ass.testeAte)], [ass.teste ? "Primeira cobrança" : "Próxima cobrança", ass.cancelada ? (ass.teste ? "Nenhuma" : "Não renova") : dataBr(ass.proxima)], ["Forma de pagamento", f[ass.forma]], ["Cliente desde", dataBr(ass.desde)]].filter(Boolean).map(([a, b]) => el("div", el("dt", a), el("dd", b)))),
+      ass.teste && s.liberado && el("p.dica", ass.cancelada ? "Nada será cobrado. Você usa até o teste acabar, e depois o acesso fecha." : "Se não cancelar até o teste acabar, " + real(planoDe(ass).preco) + " serão cobrados no cartão."),
+      s.liberado && el("div.acoes", !ass.teste && el("button", { onclick: () => servidor.trocarForma(ass.forma === "pix" ? "cartao" : "pix").then(() => recado("Forma de pagamento trocada."), falhou) }, "Trocar para " + (ass.forma === "pix" ? "cartão" : "Pix")), ass.cancelada ? el("button.prim", { onclick: () => servidor.cancelar(false).then(() => recado("Assinatura reativada."), falhou) }, ass.teste ? "Continuar com o plano" : "Reativar assinatura") : cancelar)),
+    mudarDePlano(),
     contato(),
-    el("div.bloco", el("h2", "Pagamentos"), el("table", el("thead", el("tr", ["Dia", "Forma", "Valor"].map((t) => el("th", t)))), el("tbody", [...ass.pagamentos].reverse().map((p) => el("tr", el("td", dataBr(p.em)), el("td", f[p.forma]), el("td", real(p.valor))))))),
-    el("div.bloco.so-teste", el("h2", "Só para testar"), el("p", "Veja o que o sistema faz sozinho em cada caso."), el("div.acoes", [["vence", "Chegou o dia de cobrar"], ["atrasa", "O pagamento não caiu"], ["bloqueia", "6 dias sem pagar"]].map(([k, t]) => el("button", { onclick: () => servidor.simular(k).then(() => recado(k === "vence" && ass.forma === "cartao" ? "O cartão foi cobrado sozinho. Veja em Pagamentos." : "Simulado."), falhou) }, t))))].filter(Boolean);
+    el("div.bloco", el("h2", "Pagamentos"), !ass.pagamentos.length ? el("p.dica", "Nenhum pagamento ainda.") : el("table", el("thead", el("tr", ["Dia", "Forma", "Valor"].map((t) => el("th", t)))), el("tbody", [...ass.pagamentos].reverse().map((p) => el("tr", el("td", dataBr(p.em)), el("td", f[p.forma] + (p.diferenca ? ", diferença do plano" : "")), el("td", real(p.valor))))))),
+    el("div.bloco.so-teste", el("h2", "Só para testar"), el("p", "Veja o que o sistema faz sozinho em cada caso."), el("div.acoes", (s.id === "teste" || (ass.teste && ass.cancelada && s.liberado) ? [["fimteste", "Acabaram os 3 dias"], !ass.cancelada && ["naopassou", "Acabaram e o cartão não passou"]].filter(Boolean) : ass.teste ? [] : [["vence", "Chegou o dia de cobrar"], ["atrasa", "O pagamento não caiu"], ["bloqueia", "6 dias sem pagar"]]).map(([k, t]) => el("button", { onclick: () => servidor.simular(k).then(() => recado(k === "vence" && ass.forma === "cartao" ? "O cartão foi cobrado sozinho. Veja em Pagamentos." : "Simulado."), falhou) }, t))))].filter(Boolean);
 }
 function contato() {
   const t = el("input", { type: "tel", inputMode: "tel", value: ass.telefone || "", placeholder: "(27) 99999-9999" }), er = erroBox();
@@ -262,7 +280,7 @@ function contato() {
 function pgSuporte() {
   const oi = "Olá! Sou " + eu.nome + ", do escritório " + esc.nome + ". Preciso de ajuda com o sistema.", s = SUPORTE;
   const linha = (t, v, a, c) => el("div.canal", el("div", el("h2", t), el("p", v)), el("div.acoes", a, el("button", { onclick: () => copiar(v, c) }, "Copiar")));
-  return [cabeca("Suporte", "Precisa de ajuda com o sistema? Fale com a gente."),
+  return [cabeca("Suporte", "Precisa de ajuda com o sistema? Fale com a gente, 24 horas por dia, 7 dias por semana."),
     el("div.bloco", !s.whatsapp ? el("div.canal", el("div", el("h2", "WhatsApp"), el("p", "O número do suporte ainda não foi colocado."))) : linha("WhatsApp", s.whatsapp, el("a.bt.prim", { href: zap(s.whatsapp, oi), target: "_blank", rel: "noopener" }, "Abrir conversa"), "Número copiado."),
       linha("E-mail", s.email, el("a.bt", { href: "mailto:" + s.email + "?subject=" + encodeURIComponent("Ajuda: " + esc.nome) + "&body=" + encodeURIComponent(oi) }, "Escrever e-mail"), "E-mail copiado."))];
 }
@@ -277,4 +295,4 @@ window.sistemaCodigo = (n) => {
   const d = dialogo(el("div.miolo", el("h2", "Mostre a audiência para o cliente"), el("p", "O cliente abre o link no celular e só assiste. Ele não ouve nem vê mais nada do escritório."), el("div.codigo", { ariaLabel: "Código " + n.split("").join(" ") }, n.slice(0, 3) + " " + n.slice(3)), el("p.dica", "O código para de funcionar quando a transmissão acaba."),
     el("div.acoes", el("button.prim", { onclick: () => copiar(t, "Link e código copiados.") }, "Copiar link e código"), el("a.bt", { href: "https://wa.me/?text=" + encodeURIComponent(t), target: "_blank", rel: "noopener" }, "Mandar no WhatsApp"), el("button", { onclick: () => d.close() }, "Fechar")), el("p.dica", "Teste: por enquanto o link só abre neste navegador. ", el("a", { href: link, target: "_blank", rel: "noopener", style: "color:inherit" }, "Abrir como cliente"))));
 };
-setInterval(() => { if (eu && hoje() !== pronto.dia) { pronto.dia = hoje(); servidor.rodarCobrancas(); pronto(); } }, 60000); pronto.dia = hoje();
+setInterval(() => { if (eu && ass && (hoje() !== pronto.dia || (ass.teste && chave && !situacao(ass).liberado && JSON.parse(chave)[2]))) { pronto.dia = hoje(); servidor.rodarCobrancas().then(() => setTimeout(pronto, 300)); } }, 60000); pronto.dia = hoje();
