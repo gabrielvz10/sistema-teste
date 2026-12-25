@@ -100,6 +100,7 @@ function menu(s) {
   $("menu-ferramentas").replaceChildren(...(fs1.length ? [el("div.lbl", "Escritório"), ...fs1] : [])); $("menu-admin").replaceChildren(...(as.length ? [el("div.lbl", "Administração"), ...as] : []), el("div.lbl", "Ajuda"), botao(PAGINAS.find((p) => p.id === "suporte")));
   $("nome-user").textContent = eu.nome; $("email-user").textContent = eu.email; $("av").textContent = inicial(eu.nome); marcar();
 }
+const produto = () => { const p = el("p.produto"); p.innerHTML = '<svg class="logo" viewBox="0 0 96 96" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M71 12H19Q7 12 7 24V60Q7 72 19 72H77Q89 72 89 60V29M34 86H62" stroke-width="7"/><path d="M48 24V59M39 59H57M29 30H67M29 30 21 46H37ZM67 30 59 46H75Z" stroke-width="4.5"/><path d="M21 46a8 8 0 0 0 16 0ZM59 46a8 8 0 0 0 16 0Z" fill="currentColor" stroke="none"/><circle cx="86" cy="14" r="8.5" fill="#ff4b4b" stroke="none"/></svg><span>TogaLive</span>'; return p; };
 const marcar = () => document.querySelectorAll(".item[data-app]").forEach((b) => b.setAttribute("aria-current", b.dataset.app === aberto ? "page" : "false"));
 function faixa(s) {
   const f = $("faixa"), dono = eu.papel === "dono"; let t = "", b = null;
@@ -135,7 +136,7 @@ const url = new URLSearchParams(location.search);
 async function telaEntrar() {
   const como = url.get("como"); if (como) { url.delete("como"); history.replaceState(null, "", location.pathname + location.hash); const p = await banco.ler("acessos/" + como); if (p) { entrarComo({ nome: p.nome, email: p.email }); return; } }
   const novo = url.has("assinar"), g = el("button.google", { onclick: escolherConta }); g.innerHTML = G; g.append(novo ? "Criar conta com o Google" : "Entrar com o Google");
-  porta(el("div.cartao", el("p.produto", "TogaLive"), el("h1", novo ? "Crie a sua conta" : "Entre no seu escritório"),
+  porta(el("div.cartao", produto(), el("h1", novo ? "Crie a sua conta" : "Entre no seu escritório"),
     el("p.dica", novo ? "Use o seu e-mail do Google. É com ele que você vai entrar sempre." : "Use o e-mail que o escritório cadastrou."), g,
     novo ? el("p.dica", "Já tem conta? ", el("button.link", { onclick: () => { url.delete("assinar"); telaEntrar(); } }, "Entrar")) : el("p.dica", "Ainda não tem escritório aqui? ", el("button.link", { onclick: () => { url.set("assinar", "ilimitado"); telaEntrar(); } }, "Criar conta"))));
 }
@@ -154,7 +155,7 @@ function dialogo(miolo) { const d = el("dialog", { tabIndex: -1 }, miolo); d.add
 function telaContratar() {
   const u = auth.currentUser;
   if (!url.has("assinar")) {
-    porta(el("div.cartao", el("p.produto", "TogaLive"), el("h1", "Este e-mail ainda não está em nenhum escritório"), el("p.dica", u.email),
+    porta(el("div.cartao", produto(), el("h1", "Este e-mail ainda não está em nenhum escritório"), el("p.dica", u.email),
       el("p", "Se você trabalha em um escritório que já usa o sistema, peça para quem administra adicionar este e-mail. Assim que adicionarem, esta tela abre sozinha."),
       el("div.acoes", el("button.prim", { onclick: () => { url.set("assinar", "ilimitado"); telaContratar(); } }, "Começar teste grátis"), el("button", { onclick: () => signOut(auth) }, "Usar outro e-mail")))); return;
   }

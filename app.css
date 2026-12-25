@@ -24,7 +24,7 @@ input[type=radio], input[type=checkbox] { width: 18px; height: 18px; accent-colo
 .porta { min-height: 100%; display: grid; place-items: center; padding: 32px 16px; background: var(--menu); color: var(--ink); }
 .cartao { width: min(460px, 100%); background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 30px 28px; display: flex; flex-direction: column; gap: 18px; color: var(--ink); }
 .cartao.largo { width: min(620px, 100%); }
-.produto { font-weight: 700; color: var(--gold); } 
+.produto { font-weight: 700; font-size: 20px; color: var(--ink); display: flex; align-items: center; gap: 11px; } .produto .logo { width: 40px; height: 40px; } 
 .google { background: #131314; color: #e3e3e3; border-color: #5c5f62; min-height: 48px; } .google svg { width: 18px; height: 18px; }
 .contas { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow: auto; margin: 0 -4px; padding: 0 4px; }
 .conta { justify-content: flex-start; text-align: left; gap: 12px; padding: 8px 12px; font-weight: 500; } .conta span { min-width: 0; } .conta b, .conta small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .conta small { color: var(--muted); font-size: 13px; }
