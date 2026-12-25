@@ -282,7 +282,7 @@ function pgSuporte() {
   const oi = "Olá! Sou " + eu.nome + ", do escritório " + esc.nome + ". Preciso de ajuda com o sistema.", s = SUPORTE;
   const linha = (t, v, a, c) => el("div.canal", el("div", el("h2", t), el("p", v)), el("div.acoes", a, el("button", { onclick: () => copiar(v, c) }, "Copiar")));
   return [cabeca("Suporte", "Precisa de ajuda com o sistema? Fale com a gente, 24 horas por dia, 7 dias por semana."),
-    el("div.bloco", !s.whatsapp ? el("div.canal", el("div", el("h2", "WhatsApp"), el("p", "O número do suporte ainda não foi colocado."))) : linha("WhatsApp", s.whatsapp, el("a.bt.prim", { href: zap(s.whatsapp, oi), target: "_blank", rel: "noopener" }, "Abrir conversa"), "Número copiado."),
+    el("div.bloco", s.whatsapp && linha("WhatsApp", s.whatsapp, el("a.bt.prim", { href: zap(s.whatsapp, oi), target: "_blank", rel: "noopener" }, "Abrir conversa"), "Número copiado."),
       linha("E-mail", s.email, el("a.bt", { href: "mailto:" + s.email + "?subject=" + encodeURIComponent("Ajuda: " + esc.nome) + "&body=" + encodeURIComponent(oi) }, "Escrever e-mail"), "E-mail copiado."))];
 }
 const pgBloqueado = () => [cabeca("O escritório está fechado no momento", "Fale com quem administra o escritório. Assim que a assinatura for resolvida, esta tela abre sozinha. Nada foi apagado.")];
