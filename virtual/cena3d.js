@@ -148,21 +148,21 @@ export async function montarCena(renderer, { semLuz = false } = {}) {
   [5.35, 7.95].forEach((x, i) => { caixa(0.62, 0.46, 0.025, escura, x, 1.72, 1.014); placa(texCanvas(tela(512, 370, (g, w, h) => { g.fillStyle = "#f6f0e0"; g.fillRect(0, 0, w, h); g.strokeStyle = "#b8923a"; g.lineWidth = 7; g.strokeRect(24, 24, w - 48, h - 48); g.fillStyle = "#26231d"; g.textAlign = "center"; g.font = "600 40px Georgia, serif"; g.fillText(i ? "Certificado" : "Diploma", w / 2, 110); g.fillStyle = "#8b8371"; [160, 190, 220].forEach((y, k) => g.fillRect(110 + k * 22, y, w - 220 - k * 44, 5)); g.fillStyle = "#b0302c"; g.beginPath(); g.arc(w / 2, 285, 28, 0, 7); g.fill(); })), 0.52, 0.36, x, 1.72, 1.029); });
   caixa(2.5, 1.42, 0.05, preto, 20.5, 1.62, 1.03); placa(texCanvas(tela(1024, 576, (g, w, h) => { const k = g.createLinearGradient(0, 0, w, h); k.addColorStop(0, "#0d1424"); k.addColorStop(1, "#1b2a4a"); g.fillStyle = k; g.fillRect(0, 0, w, h); })), 2.44, 1.36, 20.5, 1.62, 1.057, 0, 0.12);
 quadro(33, 1.65, 1.0, 0, 1.3, 0.9, morros);
-  // the board with today's custody hearings, on the west wall of the computer room
+  // the board with today's hearings, on the west wall of the computer room
   const QL = 6.4, QA = 1.7, quadroCanvas = tela(2560, 680, () => {}), quadroTex = texCanvas(quadroCanvas);
   function pintarQuadro(lista, aviso) {
     const g = quadroCanvas.getContext("2d"), w = 2560, h = 680, txt = (t, x, y, f, c, max, al = "left") => { g.font = f + ' "IBM Plex Sans", system-ui, sans-serif'; g.fillStyle = c; g.textAlign = al; if (max && g.measureText(t).width > max) { while (t.length > 1 && g.measureText(t + "…").width > max) t = t.slice(0, -1); t = t.trimEnd() + "…"; } g.fillText(t, x, y); };
     g.fillStyle = "#f7f5ef"; g.fillRect(0, 0, w, h); g.textBaseline = "middle";
-    txt("Custódias de hoje", 60, 72, "700 78px", "#1d2f5e"); txt(new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" }), w - 60, 74, "500 54px", "#5a5f6b", 0, "right"); g.fillStyle = "#c9a227"; g.fillRect(60, 126, w - 120, 6);
-    if (!lista || !lista.length) { txt(aviso || "Nenhuma custódia marcada para hoje", w / 2, 400, "500 72px", "#5a5f6b", w - 200, "center"); quadroTex.needsUpdate = true; return; }
-    const duas = lista.length > 4, cabe = duas ? 8 : 4, mostra = lista.length > cabe ? lista.slice(0, cabe - 1) : lista, lc = duas ? (w - 200) / 2 : w - 120, FIM = { alvara: ["Alvará", "#1f7a3d"], presa: ["Ficou preso", "#b3261e"] };
+    txt("Audiências de hoje", 60, 72, "700 78px", "#1d2f5e"); txt(new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" }), w - 60, 74, "500 54px", "#5a5f6b", 0, "right"); g.fillStyle = "#c9a227"; g.fillRect(60, 126, w - 120, 6);
+    if (!lista || !lista.length) { txt(aviso || "Nenhuma audiência marcada para hoje", w / 2, 400, "500 72px", "#5a5f6b", w - 200, "center"); quadroTex.needsUpdate = true; return; }
+    const duas = lista.length > 4, cabe = duas ? 8 : 4, mostra = lista.length > cabe ? lista.slice(0, cabe - 1) : lista, lc = duas ? (w - 200) / 2 : w - 120, FIM = { ganhou: ["Ganhou", "#1f7a3d"], acordo: ["Acordo", "#1f7a3d"], perdeu: ["Perdeu", "#b3261e"], concluido: ["Concluído", "#5a5f6b"] };
     mostra.forEach((c, i) => { // time, name with the state below it, and the result on the right
       const x = 60 + (i >= 4 ? lc + 80 : 0), y = 200 + (i % 4) * 130, [fim, cor] = FIM[c.resultado] || ["Aguardando", "#8a6410"], ff = duas ? "700 46px" : "700 58px", fn = duas ? "600 54px" : "600 64px";
       txt(c.hora || "–", x, y, "700 64px", "#1d2f5e"); txt(fim, x + lc, y, ff, cor, 0, "right"); const resta = lc - 210 - g.measureText(fim).width - 40;
       txt(c.nome, x + 210, c.estado ? y - 22 : y, fn, "#1b1e26", resta); if (c.estado) txt(c.estado, x + 210, y + 32, "500 42px", "#5a5f6b", resta);
       if (i % 4 < 3) { g.fillStyle = "#dcd8cc"; g.fillRect(x, y + 64, lc, 2); }
     });
-    if (mostra.length < lista.length) txt("e mais " + (lista.length - mostra.length) + ", veja em Custódias", 60 + lc + 80, 200 + 3 * 130, "600 50px", "#1d2f5e");
+    if (mostra.length < lista.length) txt("e mais " + (lista.length - mostra.length) + ", veja em Casos", 60 + lc + 80, 200 + 3 * 130, "600 50px", "#1d2f5e");
     quadroTex.needsUpdate = true;
   }
   { const z = 5.1, y = 1.75; caixa(0.05, QA + 0.12, QL + 0.12, madeira, 28.03, y, z); caixa(0.12, 0.03, QL * 0.6, madeira, 28.09, y - QA / 2 - 0.06, z); const p = new T.Mesh(new T.PlaneGeometry(QL, QA), new T.MeshBasicMaterial({ map: quadroTex, color: lin("#ece6da"), toneMapped: false })); p.position.set(28.06, y, z); p.rotation.y = Math.PI / 2; cena.add(p); }

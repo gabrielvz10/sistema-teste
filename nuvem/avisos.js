@@ -29,9 +29,9 @@ export function calcular({ prazos = [], custodias = [], contratos = [], cfg, equ
     }
     if (c.custodias.ligado && pode(eu, "custodias")) for (const x of custodias) {
       if (!x.audienciaMarcada || !x.dataAudiencia || x.resultado) continue;
-      const h = x.horaAudiencia, l = ["Estado: " + (UFS[x.estado] || "não informado"), "Fórum: " + (x.forum || "não informado"), "Custodiado: " + x.autuado, "Dia: " + dataBr(x.dataAudiencia) + (h ? " às " + h : "")];
-      if (c.custodias.vespera) por("c" + x.id, junto(somaDias(x.dataAudiencia, -1), c.hora), "custodias", "Terá uma custódia amanhã" + (h ? " às " + h : ""), x.autuado, l);
-      if (h) for (const m of c.custodias.min) por("c" + x.id, new Date(junto(x.dataAudiencia, h) - m * 6e4), "custodias", "Terá uma custódia em " + tempo(m), x.autuado, l);
+      const h = x.horaAudiencia, l = ["Estado: " + (UFS[x.estado] || "não informado"), "Fórum: " + (x.forum || "não informado"), "Cliente: " + x.autuado, "Dia: " + dataBr(x.dataAudiencia) + (h ? " às " + h : "")];
+      if (c.custodias.vespera) por("c" + x.id, junto(somaDias(x.dataAudiencia, -1), c.hora), "custodias", "Terá uma audiência amanhã" + (h ? " às " + h : ""), x.autuado, l);
+      if (h) for (const m of c.custodias.min) por("c" + x.id, new Date(junto(x.dataAudiencia, h) - m * 6e4), "custodias", "Terá uma audiência em " + tempo(m), x.autuado, l);
     }
     if (c.cobrancas.ligado && pode(eu, "cobrancas")) for (const v of vencem) {
       const l = [v.cliente, v.parcela + ": " + real(v.valor), "Vencimento: " + dataBr(v.venc)], id = "v" + v.cliente + v.parcela + v.venc;

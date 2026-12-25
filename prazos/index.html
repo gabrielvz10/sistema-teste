@@ -96,8 +96,8 @@ dialog::backdrop { background: rgba(8, 12, 22, .55); }
 <dialog id="dlg" aria-labelledby="form-titulo">
   <form class="sheet" id="form" novalidate>
     <h2 id="form-titulo"></h2>
-    <div class="field"><label for="f-titulo">O que precisa fazer</label><input id="f-titulo" list="tipos" autocomplete="off" placeholder="Ex.: Resposta à acusação"></div>
-    <datalist id="tipos"><option>Resposta à acusação</option><option>Alegações finais</option><option>Apelação</option><option>Razões da apelação</option><option>Contrarrazões</option><option>Recurso em sentido estrito</option><option>Embargos de declaração</option><option>Habeas corpus</option><option>Juntar documentos</option></datalist>
+    <div class="field"><label for="f-titulo">O que precisa fazer</label><input id="f-titulo" list="tipos" autocomplete="off" placeholder="Ex.: Contestação"></div>
+    <datalist id="tipos"></datalist>
     <div class="field"><label for="f-dia">Último dia do prazo</label><input id="f-dia" type="date"></div>
     <div class="confere" id="f-confere" hidden></div>
     <div class="grid2">
@@ -113,6 +113,7 @@ dialog::backdrop { background: rgba(8, 12, 22, .55); }
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script type="module">
+import { areasDo } from "../custodias/casos.js";
 import { initializeApp } from "../nuvem/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "../nuvem/firebase-auth.js";
 import { initializeFirestore, collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot } from "../nuvem/firebase-firestore.js";
@@ -156,6 +157,10 @@ function render() {
   $("sub-hoje").textContent = sub[0].toUpperCase() + sub.slice(1) + " de " + d.getFullYear();
   const at = n((x) => x < 0), hj = n((x) => x === 0);
   $("stats").replaceChildren(...[["Atrasados", at, at && "bad"], ["Último dia hoje", hj, hj && "bad"], ["Próximos 7 dias", n((x) => x > 0 && x <= 7), "warn"], ["Cumpridos no mês", prazos.filter((p) => p.cumprido && iso(new Date(p.cumprido)).slice(0, 7) === h.slice(0, 7)).length, ""]].map(([t, v, c]) => el("div", "stat " + (v && c || ""), el("span", "label", t), el("span", "v", String(v)))));
+  if (!$("tipos").childElementCount) { // common deadlines, plus the ones of the areas the office works with
+    const DE = { "Trabalhista": ["Recurso ordinário", "Recurso de revista"], "Previdenciário": ["Recurso no INSS", "Recurso inominado"], "Consumidor": ["Recurso inominado"], "Tributário": ["Embargos à execução fiscal"], "Criminal": ["Resposta à acusação", "Alegações finais", "Habeas corpus"] };
+    $("tipos").replaceChildren(...[...new Set(["Contestação", "Réplica", "Manifestação", "Apelação", "Contrarrazões", "Agravo de instrumento", "Embargos de declaração", "Cumprimento de sentença", "Juntar documentos", ...areasDo(window.Acesso.escritorio).flatMap((a) => DE[a] || [])])].map((t) => new Option(t, t)));
+  }
   const sel = $("quem"), v0 = sel.value, pessoas = [...new Set([...window.Acesso.equipe, ...prazos.map((p) => p.responsavel).filter(Boolean)])]; sel.replaceChildren(new Option("Toda a equipe", ""), ...pessoas.map((x) => new Option(x, x))); sel.value = pessoas.includes(v0) ? v0 : "";
   const b = limpo($("busca").value.trim()), l = prazos.filter((p) => !!p.cumprido === (aba === "cumprido") && (!sel.value || p.responsavel === sel.value) && (!b || limpo([p.titulo, p.cliente, p.processo, p.obs].join(" ")).includes(b)));
   $("tab-aberto").setAttribute("aria-selected", aba === "aberto"); $("tab-cumprido").setAttribute("aria-selected", aba === "cumprido");

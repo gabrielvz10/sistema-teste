@@ -150,7 +150,7 @@ dialog::backdrop { background: rgba(8, 12, 22, 0.55); }
 <body>
 <div class="wrap">
   <header>
-    <div><h1>Agenda do Escritório</h1><div class="sub">Custódias, prazos, vencimentos e compromissos da equipe.</div></div>
+    <div><h1>Agenda do Escritório</h1><div class="sub">Audiências, prazos, vencimentos e compromissos da equipe.</div></div>
     <button class="primary" id="btn-novo-topo" type="button">+ Novo compromisso</button>
   </header>
 
@@ -164,7 +164,7 @@ dialog::backdrop { background: rgba(8, 12, 22, 0.55); }
     </div>
     <button id="btn-hoje" type="button">Hoje</button>
     <div class="legenda">
-      <span><i class="dot k-cust"></i>Custódias</span>
+      <span><i class="dot k-cust"></i>Audiências</span>
       <span><i class="dot k-pra"></i>Prazos</span>
       <span><i class="dot k-cob"></i>Vencimentos de cobranças</span>
       <span><i class="dot k-evt"></i>Compromissos</span>
@@ -202,6 +202,7 @@ dialog::backdrop { background: rgba(8, 12, 22, 0.55); }
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script type="module">
+import { daArea, normal, etiquetaPagamento } from "../custodias/casos.js";
 import { initializeApp } from "../nuvem/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "../nuvem/firebase-auth.js";
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot } from "../nuvem/firebase-firestore.js";
@@ -276,27 +277,6 @@ const CADEADO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 function trava(txt) { const tr = el("span", "trava"); tr.innerHTML = CADEADO; tr.append(" " + txt); return tr; }
 function kv(pares) { const d = el("dl", "kv"); pares.forEach(([k, v]) => { if (!v) return; d.append(el("dt", null, k), el("dd", null, v)); }); return d; }
 
-// Payment line, same rules and wording as the Custódias cards.
-function parc(c) {
-  const total = Number(c.valor) || 0, vezes = Number(c.parcelasTotal) || 0, pago = Number(c.valorPago) || 0;
-  const valorParcela = vezes ? total / vezes : 0;
-  const pagas = valorParcela ? Math.min(vezes, Math.floor((pago + 0.005) / valorParcela)) : 0;
-  return { total, vezes, pagas, falta: Math.max(0, total - pago), quitado: total > 0 && pago >= total - 0.005 };
-}
-const comAlvara = (c) => c.resultado === "alvara";
-const antecipado = (c) => c.pagamentoAntecipado === "avista" || c.pagamentoAntecipado === "parcelado";
-const parcelado = (c) => antecipado(c) ? c.pagamentoAntecipado === "parcelado" : comAlvara(c) && c.pagamento === "parcelado";
-const pagou = (c) => antecipado(c) ? (c.pagamentoAntecipado === "avista" || parc(c).quitado) : comAlvara(c) && (c.pagamento === "pago" || (parcelado(c) && parc(c).quitado));
-function pagamentoCust(c) {
-  if (!(comAlvara(c) || antecipado(c))) return null;
-  if (c.pagamentoAntecipado === "avista") return ["ok", "Pagamento antecipado"];
-  if (parcelado(c)) {
-    const p = parc(c), nome = antecipado(c) ? "Antecipado · parcelado" : "Parcelado";
-    if (p.quitado) return ["ok", nome + " · quitado"];
-    return ["warn", nome + (p.vezes ? " " + p.pagas + "/" + p.vezes : "") + (p.total ? " · falta " + dinheiro(p.falta) : "")];
-  }
-  return pagou(c) ? ["ok", "Pago"] : ["warn", "Pagamento pendente"];
-}
 function abrirCustodia(id) {
   try { localStorage.setItem("st-custodias-abrir", id); } catch (e) {}
   if (window.top !== window) { try { window.parent.location.hash = "custodias"; return; } catch (e) {} }
@@ -307,14 +287,14 @@ function cartao(it) {
   const top = el("div", "item-top"); const t = el("div"); t.style.minWidth = "0";
   if (it.tipo === "cust") {
     const c = it.c;
-    t.append(el("span", "tipo", "Audiência de custódia"), el("h3", null, c.autuado));
+    t.append(el("span", "tipo", "Audiência"), el("h3", null, c.autuado));
     top.append(t, el("span", "hora", c.horaAudiencia || "Sem hora"));
     const contr = c.contratanteNome ? c.contratanteNome + (c.parentesco ? " (" + c.parentesco + ")" : "") : "";
-    card.append(top, kv([["Valor", Number(c.valor) > 0 ? dinheiro(c.valor) : ""], ["Crime", c.crime], ["Processo", c.numeroProcesso], ["Estado", c.estadoNome], ["Fórum", c.forum], ["Contratante", contr], ["Telefone", c.telefone]]));
-    const pg = pagamentoCust(c); if (pg) { const w = el("div"); w.appendChild(el("span", "pill " + pg[0], pg[1])); card.appendChild(w); }
+    card.append(top, kv([["Honorários", Number(c.valor) > 0 ? dinheiro(c.valor) : ""], ["Área", c.area], [daArea(c.area).assunto, c.crime], ["Contra", c.contraria], ["Processo", c.numeroProcesso], ["Estado", c.estadoNome], ["Fórum", c.forum], [(daArea(c.area).outro || {}).nome || "Quem contratou", contr], ["Telefone", c.telefone]]));
+    const pg = etiquetaPagamento(c); if (pg) { const w = el("div"); w.appendChild(el("span", "pill " + pg[0], pg[1])); card.appendChild(w); }
     if (c.recado) card.appendChild(el("div", "nota", c.recado));
-    const f = el("div", "item-foot"); f.appendChild(el("span", null, "Vem das Custódias"));
-    const a = el("div", "acoes"); const bo = el("button", "small", "Abrir custódia"); bo.type = "button"; bo.addEventListener("click", () => abrirCustodia(c.id));
+    const f = el("div", "item-foot"); f.appendChild(el("span", null, "Vem dos Casos"));
+    const a = el("div", "acoes"); const bo = el("button", "small", "Abrir caso"); bo.type = "button"; bo.addEventListener("click", () => abrirCustodia(c.id));
     a.appendChild(bo); f.appendChild(a); card.appendChild(f);
   } else if (it.tipo === "pra") {
     const p = it.p; if (it.feito) card.classList.add("feito");
@@ -414,7 +394,7 @@ function iniciar() {
   const timer = setTimeout(() => aviso("Os dados estão demorando para chegar. Verifique a internet."), 10000);
   const pronto = (s) => { if (!s.metadata.fromCache) { clearTimeout(timer); if ($("aviso").textContent.startsWith("Carregando") || $("aviso").textContent.startsWith("Os dados")) aviso(""); } };
   unsubs.push(onSnapshot(collection(fs, "custodias"), { includeMetadataChanges: true }, (s) => {
-    custodias = s.docs.map((d) => Object.assign({ id: d.id }, d.data())).filter((c) => c.autuado);
+    custodias = s.docs.map((d) => normal(Object.assign({ id: d.id }, d.data()))).filter((c) => c.autuado);
     pronto(s); render();
   }, falhou));
   unsubs.push(onSnapshot(colComp, { includeMetadataChanges: true }, (s) => {

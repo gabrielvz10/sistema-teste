@@ -5,7 +5,7 @@ import { nivel, ehAdmin } from "./nuvem/regras.js";
 import { hoje, somaDias, iso } from "./nuvem/plano.js";
 import { calcular, ajuste, primeiro, tempo } from "./nuvem/avisos.js";
 
-const FONTES = ["prazos", "custodias", "contratos"], NOMES = { prazos: "Prazos", custodias: "Custódias", cobrancas: "Cobranças" };
+const FONTES = ["prazos", "custodias", "contratos"], NOMES = { prazos: "Prazos", custodias: "Audiências", cobrancas: "Cobranças" };
 export function criarAvisos({ el, svg, dialogo, cabeca, campo, recado, estado }) {
   const fs = {}, dados = { prazos: [], custodias: [], contratos: [] }; let soltas = [], pintar = () => {};
   sessionStorage.removeItem("st-robo"); // an older test kept the robot's code here
@@ -56,7 +56,7 @@ export function criarAvisos({ el, svg, dialogo, cabeca, campo, recado, estado })
       el("div", tipo("prazos", "Pode marcar mais de um", fichas([...dias(c.prazos, [10, 5, 3, 2, 1, 0]), ["Todo dia, se atrasar", c.prazos.atraso, (v) => { c.prazos.atraso = v; }]]), campo("Quais prazos", para)),
         tipo("custodias", "Antes de cada audiência", fichas([["Na véspera", c.custodias.vespera, (v) => { c.custodias.vespera = v; }], ...[180, 120, 60, 30].map((m) => [tempo(m) + " antes", c.custodias.min.includes(m), na(c.custodias, "min", m)])])),
         tipo("cobrancas", "Parcelas que ainda não foram pagas", fichas([...dias(c.cobrancas, [5, 3, 1, 0]), ["Todo dia, se atrasar", c.cobrancas.atraso, (v) => { c.cobrancas.atraso = v; }]]))),
-      el("div.hora-aviso", campo("Horário dos avisos do dia", hora, "As custódias com horas ou minutos antes saem na hora certa delas.")));
+      el("div.hora-aviso", campo("Horário dos avisos do dia", hora, "As audiências com horas ou minutos antes saem na hora certa delas.")));
     const topo = el("div"), prox = el("div.bloco");
     pintar = () => { if (!topo.isConnected && topo.dataset.foi) return; topo.dataset.foi = 1; if (!eu() || !estado().esc) return; topo.replaceChildren(blocoMeu(adm)); prox.replaceChildren(...proximos()); };
     pintar(); return [cabeca("Avisos no Telegram", "Cada pessoa recebe no celular, mesmo sem ninguém abrir o sistema."), topo, quando, prox];
@@ -69,7 +69,7 @@ export function criarAvisos({ el, svg, dialogo, cabeca, campo, recado, estado })
   }
   function proximos() {
     const t = Date.now(), l = lista().filter((a) => a.quando > t && a.para.includes(eu().email)).slice(0, 6);
-    if (!l.length) return [el("h2", "Próximos avisos"), el("p.dica", "Nenhum aviso marcado. Quando houver prazo, custódia ou cobrança chegando, aparece aqui.")];
+    if (!l.length) return [el("h2", "Próximos avisos"), el("p.dica", "Nenhum aviso marcado. Quando houver prazo, audiência ou cobrança chegando, aparece aqui.")];
     return [el("h2", "Próximos avisos"), el("p.dica", "O que vai chegar para você."), el("ul.tg-lista", l.map((x) => el("li", el("small", quandoTxt(x.quando)), el("div", el("b", x.titulo), el("span", x.quem), x.tipo === "custodias" && x.linhas.slice(0, 2).map((y) => el("small", y))))))];
   }
   return { pagina, soltar, atualizar: () => pintar() };

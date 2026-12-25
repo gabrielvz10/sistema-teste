@@ -69,3 +69,8 @@ html[data-tema].t-custodias #list .card { display: flex; flex-direction: column;
 @media (min-width: 900px) { .t-custodias .grupos { grid-template-columns: 1fr 1fr 1fr; gap: 0; } .t-custodias .grupos .kv + .kv { border-left: 1px solid var(--line); padding-left: 24px; } .t-custodias .grupos .kv { padding-right: 20px; } }
 @media (max-width: 760px) { html[data-tema].t-custodias #list .card { padding: 16px; } .t-custodias .grupos { grid-template-columns: minmax(0, 1fr); gap: 7px; } .t-custodias .grupos .falta { display: none !important; } html[data-tema].t-custodias #list .card-top { align-items: flex-start; } }
 .t-custodias #detail .kv { grid-template-columns: 130px minmax(0, 1fr); gap: 8px 12px; } .t-custodias .det-tit { margin: 6px 0 -4px; padding-top: 14px; border-top: 1px solid var(--line); font-size: .95rem; }
+/* Statistics: the month in the middle, the area beside it */
+.est-cab { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; } .est-area select { min-width: 200px; }
+.t-custodias .grupos .kv > div { grid-template-columns: 96px minmax(0, 1fr); }
+@media (max-width: 760px) { .est-cab { justify-content: center; } .est-area, .est-area select { width: 100%; } }
+@media (max-width: 560px) { #seg-pagamento, #seg-resultado { display: grid; grid-template-columns: 1fr 1fr; } }

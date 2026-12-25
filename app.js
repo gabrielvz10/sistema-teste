@@ -1,4 +1,5 @@
 // The main page: login, signing up, the menu, and everything the office's owner controls (team, settings, plan).
+import { AREAS } from "./custodias/casos.js";
 import { getAuth, onAuthStateChanged, signOut, entrarComo } from "./nuvem/firebase-auth.js";
 import { collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot } from "./nuvem/firebase-firestore.js";
 import { nivel, ehAdmin } from "./nuvem/regras.js";
@@ -29,7 +30,7 @@ const VER = ["Não acessa", "Só vê", "Vê e mexe"], USA = ["Não acessa", null
 const TOOLS = [
   ["virtual", "Audiências", '<circle cx="8" cy="7" r="2.6"/><circle cx="16.5" cy="8.5" r="2.2"/><path d="M3.5 19v-1.2A3.8 3.8 0 0 1 7.3 14h1.4a3.8 3.8 0 0 1 3.8 3.8V19M13 19v-.8a3.2 3.2 0 0 1 3.2-3.2h.6a3.2 3.2 0 0 1 3.2 3.2v.8"/>', ["Não acessa", "Assiste", "Transmite"], "Audiências"],
   ["agenda", "Agenda", '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/>', VER],
-  ["custodias", "Custódias", '<path d="M12 3v18M5 21h14M7 7h10M7 7l-3 7a3 3 0 0 0 6 0L7 7zm10 0-3 7a3 3 0 0 0 6 0l-3-7z"/>', VER],
+  ["custodias", "Casos", '<path d="M12 3v18M5 21h14M7 7h10M7 7l-3 7a3 3 0 0 0 6 0L7 7zm10 0-3 7a3 3 0 0 0 6 0l-3-7z"/>', VER],
   ["prazos", "Prazos", '<circle cx="12" cy="13" r="8"/><path d="M12 8.500V13l3 2M9 2.500h6"/>', VER],
   ["cobrancas", "Cobranças", '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/>', VER],
   ["raiox", "Raio-X do crime", '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8 11h6M11 8v6"/>', USA],
@@ -176,10 +177,11 @@ function telaPagar(d) {
 // ---------- first steps ----------
 const cabeca = (t, p, b) => el("div.cabeca", el("div", el("h1", t), p && el("p", p)), b);
 function pgComeco() {
-  const ps = [[equipe.length > 1, "Chame a sua equipe", "Adicione o e-mail de cada pessoa e escolha o que ela pode fazer.", "Adicionar pessoas", () => abrir("equipe")],
+  const ps = [[(esc.areas || []).length > 0, "Escolha as áreas do escritório", "Cível, família, trabalhista, criminal… O cadastro dos casos se ajusta a elas.", "Escolher", () => { abrir("ajustes"); setTimeout(() => $("sec-areas").scrollIntoView(), 60); }],
+    [equipe.length > 1, "Chame a sua equipe", "Adicione o e-mail de cada pessoa e escolha o que ela pode fazer.", "Adicionar pessoas", () => abrir("equipe")],
     [(esc.advogados || []).length > 0, "Complete os dados do escritório", "Logo e dados do escritório para o timbre, OAB de quem assina e o Pix das cobranças.", "Preencher dados", () => abrir("ajustes")],
     [!!esc.modoVirtual, "Escolha como ver as audiências", "Escritório em 3D ou só a tela da audiência.", "Escolher", () => { abrir("ajustes"); setTimeout(() => $("sec-virtual").scrollIntoView(), 60); }]];
-  return [cabeca("Seu escritório está pronto", "Três ajustes rápidos e a equipe já pode usar."),
+  return [cabeca("Seu escritório está pronto", "Quatro ajustes rápidos e a equipe já pode usar."),
     el("div.bloco", el("div", ps.map(([ok, t, s, b, f], i) => el("div.passo" + (ok ? ".feito" : ""), el("i", ok ? "✓" : String(i + 1)), el("div", el("b", t), el("small", s)), el("button" + (ok ? "" : ps.findIndex((x) => !x[0]) === i ? ".prim" : ""), { onclick: f }, ok ? "Rever" : b))))),
     el("div", el("button.link", { onclick: () => updateDoc(doc(fs, "escritorios", esc.id), { comecou: true }).then(() => abrir("virtual"), falhou) }, ps.every((x) => x[0]) ? "Concluir e tirar do menu" : "Fazer depois e tirar do menu"))];
 }
@@ -224,6 +226,9 @@ function pgAjustes() {
     logos, arq,
     campo("Nome do escritório", nome), el("div.linha", campo("Cidade", cidade), campo("Estado", uf)), el("div.linha", campo("Telefone", tel), campo("E-mail", mail)), el("div", el("button.prim", { type: "submit" }, "Salvar dados")));
 
+  const fichas = AREAS.map((a) => el("label", el("input", { type: "checkbox", value: a, checked: (esc.areas || []).includes(a), onchange: () => guardar({ areas: fichas.map((f) => f.firstChild).filter((i) => i.checked).map((i) => i.value) }) }), el("span", a)));
+  const fAreas = el("div.bloco", { id: "sec-areas" }, el("h2", "Áreas do escritório"), el("p.dica", "O cadastro dos casos mostra só o que serve para cada área. Sem marcar nada, valem todas."), el("div.fichas", fichas));
+
   const linhas = el("div.pilha"), er2 = erroBox();
   const linhaAdv = (a = {}) => { const n = el("input", { value: a.nome || "", placeholder: "Ex.: Dra. Ana Zumbalengo" }), num = el("input", { value: a.num || "", placeholder: "00.000" }), u = seletorUf(a.uf || esc.uf), g = el("select", el("option", { value: "f" }, "Advogada"), el("option", { value: "m" }, "Advogado")), x = el("input", { value: a.extra || "", placeholder: "Ex.: brasileira, solteira, CPF 000.000.000-00" }); g.value = a.genero || "f";
     const l = el("div.adv", campo("Nome como sai no documento", n), campo("Nº da OAB", num), campo("UF", u), campo("Gênero", g), el("button.perigo", { onclick: () => l.remove(), ariaLabel: "Tirar " + (a.nome || "esta linha") }, "Tirar"), el("div.todo", campo("Outros dados para o contrato (opcional)", x))); l.ler = () => ({ nome: n.value.trim(), num: num.value.trim(), uf: u.value, genero: g.value, extra: x.value.trim().replace(/[.,\s]+$/, "") }); return l; };
@@ -238,7 +243,7 @@ function pgAjustes() {
   const modo = (id, t, s, img) => el("button.modo", { ariaPressed: String(esc.modoVirtual === id), onclick: () => guardar({ modoVirtual: id }, "Pronto. A equipe toda já vê assim.") }, el("img", { src: "telas/" + img, alt: "" }), el("span", el("b", t), el("small", s), esc.modoVirtual === id && el("em", "Em uso")));
   const modos = el("div.modos"), pintarModos = () => modos.replaceChildren(modo("3d", "Escritório em 3D", "A equipe anda pelo escritório e senta no cinema para ver a audiência.", "v-cinema.webp"), modo("simples", "Só as audiências", "Uma tela para transmitir, assistir e gravar. Sem bonequinhos.", "v-simples.webp"));
   atualizarAjustes = () => { pintarLogo(); pintarModos(); }; atualizarAjustes();
-  return [cabeca("Ajustes", "O que você preenche aqui entra sozinho nas ferramentas."), f1, f2, f3,
+  return [cabeca("Ajustes", "O que você preenche aqui entra sozinho nas ferramentas."), f1, fAreas, f2, f3,
     el("div.bloco", { id: "sec-virtual" }, el("h2", "Audiências"), el("p.dica", "Vale para toda a equipe. Dá para trocar quando quiser."), modos)];
 }
 
