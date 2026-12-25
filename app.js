@@ -27,7 +27,7 @@ const seletorUf = (v) => { const s = el("select", el("option", { value: "" }, "U
 // ---------- the tools ----------
 const VER = ["Não acessa", "Só vê", "Vê e mexe"], USA = ["Não acessa", null, "Usa"];
 const TOOLS = [
-  ["virtual", "Virtual", '<circle cx="8" cy="7" r="2.6"/><circle cx="16.5" cy="8.5" r="2.2"/><path d="M3.5 19v-1.2A3.8 3.8 0 0 1 7.3 14h1.4a3.8 3.8 0 0 1 3.8 3.8V19M13 19v-.8a3.2 3.2 0 0 1 3.2-3.2h.6a3.2 3.2 0 0 1 3.2 3.2v.8"/>', ["Não acessa", "Assiste", "Transmite"], "Virtual"],
+  ["virtual", "Audiências", '<circle cx="8" cy="7" r="2.6"/><circle cx="16.5" cy="8.5" r="2.2"/><path d="M3.5 19v-1.2A3.8 3.8 0 0 1 7.3 14h1.4a3.8 3.8 0 0 1 3.8 3.8V19M13 19v-.8a3.2 3.2 0 0 1 3.2-3.2h.6a3.2 3.2 0 0 1 3.2 3.2v.8"/>', ["Não acessa", "Assiste", "Transmite"], "Audiências"],
   ["agenda", "Agenda", '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/>', VER],
   ["custodias", "Custódias", '<path d="M12 3v18M5 21h14M7 7h10M7 7l-3 7a3 3 0 0 0 6 0L7 7zm10 0-3 7a3 3 0 0 0 6 0l-3-7z"/>', VER],
   ["prazos", "Prazos", '<circle cx="12" cy="13" r="8"/><path d="M12 8.500V13l3 2M9 2.500h6"/>', VER],
@@ -239,7 +239,7 @@ function pgAjustes() {
   const modos = el("div.modos"), pintarModos = () => modos.replaceChildren(modo("3d", "Escritório em 3D", "A equipe anda pelo escritório e senta no cinema para ver a audiência.", "v-cinema.webp"), modo("simples", "Só as audiências", "Uma tela para transmitir, assistir e gravar. Sem bonequinhos.", "v-simples.webp"));
   atualizarAjustes = () => { pintarLogo(); pintarModos(); }; atualizarAjustes();
   return [cabeca("Ajustes", "O que você preenche aqui entra sozinho nas ferramentas."), f1, f2, f3,
-    el("div.bloco", { id: "sec-virtual" }, el("h2", "Virtual"), el("p.dica", "Vale para toda a equipe. Dá para trocar quando quiser."), modos)];
+    el("div.bloco", { id: "sec-virtual" }, el("h2", "Audiências"), el("p.dica", "Vale para toda a equipe. Dá para trocar quando quiser."), modos)];
 }
 
 // ---------- plan ----------
