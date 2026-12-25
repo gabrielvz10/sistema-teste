@@ -305,6 +305,7 @@ button.primary.perigo { background: var(--bad); border-color: var(--bad); }
         <option value="semdata">Audiência ainda não marcada</option>
         <option value="passadas">Audiência já realizada</option>
         <option value="semaud">Sem audiência</option>
+        <option value="manif">Saiu por manifestação</option>
         <option value="pendente">Pagamento pendente</option>
         <option value="parcelado">Pagamento parcelado</option>
         <option value="pago">Pagamento realizado</option>
@@ -334,34 +335,47 @@ button.primary.perigo { background: var(--bad); border-color: var(--bad); }
 
     <div class="field"><label for="f-area">Área do caso</label><select id="f-area"></select><span class="hint" id="f-area-dica">O resto do cadastro muda conforme a área.</span></div>
     <div id="f-resto" class="resto" hidden>
-    <div class="field"><label for="f-autuado">Nome do cliente</label><input id="f-autuado" autocomplete="off" placeholder="Pessoa ou empresa"></div>
-    <div class="field"><label for="f-crime" id="l-crime">Assunto</label><input id="f-crime" autocomplete="off"></div>
+    <div class="field" id="b-nome"><label for="f-autuado" id="l-autuado">Nome do cliente</label><input id="f-autuado" autocomplete="off" placeholder="Pessoa ou empresa"></div>
+    <div class="field" id="b-crime"><label for="f-crime" id="l-crime">Assunto</label><input id="f-crime" autocomplete="off"></div>
     <div class="field" id="campo-contraria"><label for="f-contraria" id="l-contraria">Parte contrária</label><input id="f-contraria" autocomplete="off"></div>
     <div class="grid2" id="f-extras"></div>
-    <div class="pair">
+    <div class="field" id="b-fase"><label for="f-fase">Em que pé está</label><select id="f-fase"></select></div>
+    <div class="pair" id="b-processo">
       <div class="field"><label for="f-estado">Estado</label><select id="f-estado"><option value="">UF</option><option value="AC">AC</option><option value="AL">AL</option><option value="AP">AP</option><option value="AM">AM</option><option value="BA">BA</option><option value="CE">CE</option><option value="DF">DF</option><option value="ES">ES</option><option value="GO">GO</option><option value="MA">MA</option><option value="MT">MT</option><option value="MS">MS</option><option value="MG">MG</option><option value="PA">PA</option><option value="PB">PB</option><option value="PR">PR</option><option value="PE">PE</option><option value="PI">PI</option><option value="RJ">RJ</option><option value="RN">RN</option><option value="RS">RS</option><option value="RO">RO</option><option value="RR">RR</option><option value="SC">SC</option><option value="SP">SP</option><option value="SE">SE</option><option value="TO">TO</option></select></div>
-      <div class="field"><label for="f-processo">Nº do processo</label><input id="f-processo" autocomplete="off" inputmode="text" placeholder="0000000-00.0000.0.00.0000"></div>
+      <div class="field" id="b-numero"><label for="f-processo">Nº do processo</label><input id="f-processo" autocomplete="off" inputmode="text" placeholder="0000000-00.0000.0.00.0000"></div>
     </div>
-    <div class="field"><label for="f-forum">Fórum ou vara</label><input id="f-forum" autocomplete="off" placeholder="Ex.: 2ª Vara Cível de Vitória"></div>
+    <div class="field" id="b-forum"><label for="f-forum" id="l-forum">Fórum ou vara</label><input id="f-forum" autocomplete="off" placeholder="Ex.: 2ª Vara Cível de Vitória"></div>
 
-    <fieldset>
+    <div class="grid2" id="b-crimeforum"></div>
+
+    <fieldset id="b-audiencia">
       <legend id="l-evento">Próxima audiência</legend>
       <div class="seg seg3" id="seg-marcada">
         <button type="button" data-v="sim" aria-pressed="false">Já marcada</button>
         <button type="button" data-v="nao" aria-pressed="true">Ainda não marcada</button>
         <button type="button" data-v="sem" aria-pressed="false">Não tem audiência</button>
+        <button type="button" data-v="manif" aria-pressed="false" hidden>Saiu por manifestação</button>
       </div>
       <div id="aud-campos" hidden>
+        <div class="field" id="b-tipoaud"><label for="f-tipoaud">Tipo</label><select id="f-tipoaud"></select></div>
         <div class="grid2">
-          <div class="field"><label for="f-data">Dia</label><input id="f-data" type="date"></div>
-          <div class="field"><label for="f-hora">Hora</label><input id="f-hora" type="time"></div>
+          <div class="field"><label for="f-data" id="l-data">Dia</label><input id="f-data" type="date"></div>
+          <div class="field" id="b-hora"><label for="f-hora">Hora</label><input id="f-hora" type="time"></div>
         </div>
-        <div class="field"><label for="f-link">Link da audiência</label><input id="f-link" type="url" inputmode="url" autocomplete="off" placeholder="Cole aqui o link da sala (Zoom, Teams…)"><span class="hint">Opcional.</span></div>
+        <div class="field" id="b-link"><label for="f-link">Link da audiência</label><input id="f-link" type="url" inputmode="url" autocomplete="off" placeholder="Cole aqui o link da sala (Zoom, Teams…)"><span class="hint">Opcional.</span></div>
       </div>
     </fieldset>
 
-    <div class="field"><label for="f-valor">Honorários (R$)</label><input id="f-valor" inputmode="decimal" autocomplete="off" placeholder="Ex.: 3.000,00"></div>
-    <div class="field">
+    <div class="field" id="b-valor"><label for="f-valor" id="l-valor">Honorários (R$)</label><input id="f-valor" inputmode="decimal" autocomplete="off" placeholder="Ex.: 3.000,00"></div>
+    <div class="field" id="b-antecipado" hidden>
+      <span class="flabel">Pagamento antecipado</span>
+      <div class="seg seg3" id="seg-antecipado">
+        <button type="button" data-v="" aria-pressed="true">Não</button>
+        <button type="button" data-v="avista" aria-pressed="false">Sim, à vista</button>
+        <button type="button" data-v="parcelado" aria-pressed="false">Sim, parcelado</button>
+      </div>
+    </div>
+    <div class="field" id="b-pagamento">
       <span class="flabel">Pagamento</span>
       <div class="seg" id="seg-pagamento">
         <button type="button" data-v="pendente" aria-pressed="true">Ainda não pagou</button>
@@ -378,8 +392,8 @@ button.primary.perigo { background: var(--bad); border-color: var(--bad); }
       </div>
     </div>
 
-    <div class="field">
-      <span class="flabel">Resultado do caso</span>
+    <div class="field" id="b-resultado">
+      <span class="flabel" id="l-resultado">Resultado do caso</span>
       <div class="seg" id="seg-resultado">
         <button type="button" data-v="" aria-pressed="true">Em andamento</button>
         <button type="button" data-v="ganhou" aria-pressed="false">Ganhou</button>
@@ -390,9 +404,9 @@ button.primary.perigo { background: var(--bad); border-color: var(--bad); }
       <span class="hint" id="dica-concluido">Use “Concluído” quando não há ganhar ou perder, como em um inventário ou contrato.</span>
     </div>
 
-    <fieldset>
-      <legend>Contato</legend>
-      <div class="field"><label for="f-telefone">Telefone</label><input id="f-telefone" inputmode="tel" autocomplete="off" placeholder="(27) 99999-9999"></div>
+    <fieldset id="b-contato">
+      <legend id="l-contato">Contato</legend>
+      <div class="field" id="b-telefone"><label for="f-telefone">Telefone</label><input id="f-telefone" inputmode="tel" autocomplete="off" placeholder="(27) 99999-9999"></div>
       <div class="grid2" id="campo-outro">
         <div class="field"><label for="f-contratante" id="l-contratante">Quem contratou</label><input id="f-contratante" autocomplete="off" placeholder="Se não for o cliente"></div>
         <div class="field"><label for="f-parentesco" id="l-parentesco">Parentesco</label><input id="f-parentesco" list="lista-parentesco" autocomplete="off"></div>
@@ -400,10 +414,10 @@ button.primary.perigo { background: var(--bad); border-color: var(--bad); }
     </fieldset>
     <datalist id="lista-parentesco"></datalist>
 
-    <div class="field"><label for="f-obs">Observação</label><textarea id="f-obs" placeholder="Escreva aqui qualquer observação"></textarea></div>
+    <div class="field" id="b-obs"><label for="f-obs">Observação</label><textarea id="f-obs" placeholder="Escreva aqui qualquer observação"></textarea></div>
     <div class="field" id="campo-recado"><label for="f-recado">Recado do familiar</label><textarea id="f-recado" placeholder="O que a família pediu para passar ao advogado"></textarea></div>
 
-    <div class="field">
+    <div class="field" id="b-arquivos">
       <span class="flabel">Arquivos</span>
       <div class="drop" id="drop" tabindex="0" role="button">Toque para escolher fotos, áudios, vídeos ou arquivos<br><span class="hint">Ou arraste para cá. Até 15 MB cada.</span></div>
       <input type="file" id="f-files" multiple hidden>
@@ -449,7 +463,7 @@ button.primary.perigo { background: var(--bad); border-color: var(--bad); }
 <script type="module">
 import { desenhar } from "./estatisticas.js";
 import { exemplos } from "./exemplos.js";
-import { daArea, areasDo, textoResultado, corResultado, normal, parc, ganhou, parcelado, pagou, devePagar, pendente, etiquetaPagamento } from "./casos.js";
+import { fasesDe, foraDaJustica, palavraEvento, daArea, areasDo, textoResultado, corResultado, normal, parc, ganhou, custodia, parcelado, pagou, devePagar, pendente, etiquetaPagamento } from "./casos.js";
 import { initializeApp } from "../nuvem/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "../nuvem/firebase-auth.js";
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot, getDocs } from "../nuvem/firebase-firestore.js";
@@ -513,9 +527,10 @@ const podeAlterar = () => window.Acesso.mexe;
 
 function textoPagamento(c) {
   if (!devePagar(c)) return "Só paga se ganhar";
+  if (c.pagamentoAntecipado === "avista") return "Pago antecipado, à vista";
   if (!parcelado(c)) return pagou(c) ? "Já pagou" : "Ainda não pagou";
   const p = parc(c);
-  let t = "Parcelado" + (p.vezes ? " em " + p.vezes + "x" + (p.valorParcela ? " de " + dinheiro(p.valorParcela) : "") : "");
+  let t = (c.pagamentoAntecipado === "parcelado" ? "Antecipado, parcelado" : "Parcelado") + (p.vezes ? " em " + p.vezes + "x" + (p.valorParcela ? " de " + dinheiro(p.valorParcela) : "") : "");
   if (p.pago) t += " · já pagou " + dinheiro(p.pago) + (p.vezes && p.valorParcela ? " (" + p.pagas + " de " + p.vezes + ")" : "");
   if (p.total) t += p.quitado ? " · quitado" : " · falta " + dinheiro(p.falta);
   return t;
@@ -524,6 +539,8 @@ const pillResultado = (c) => c.resultado ? el("span", "pill " + corResultado(c),
 function pillPagamento(c) { const e = etiquetaPagamento(c); return e && el("span", "pill " + e[0], e[1]); }
 // The answers that only exist in that area, ready to show: [["Função", "Vendedora"], …]
 const extrasDe = (c) => daArea(c.area).campos.map(([k, t, tipo]) => { const v = (c.extras || {})[k]; return [t.replace(" (R$)", ""), !v ? "" : tipo === "data" ? fmtData(v) : / \(R\$\)$/.test(t) ? dinheiro(v) : v]; });
+// Still going: no result yet, and nobody released before the hearing.
+const aberto = (c) => !c.resultado && !c.saiuManifestacao;
 const textoForum = (c) => c.forum || nomeUF(c.estado);
 
 // Audiência status: "hoje", "amanha", "futura", "passada", "semdata", "semaud"
@@ -539,14 +556,18 @@ function pillAud(c) {
   const s = situacao(c);
   if (c.resultado) return pillResultado(c);
   const hora = c.horaAudiencia ? " às " + c.horaAudiencia : "";
+  if (c.saiuManifestacao) return el("span", "pill ok", textoAud(c));
+  if (foraDaJustica(c) && s !== "hoje" && s !== "amanha" && s !== "futura") return el("span", "pill info", c.fase);
+  const nome = palavraEvento(c);
   if (s === "semaud") return el("span", "pill info", "Sem audiência");
-  if (s === "semdata") return el("span", "pill info", "Audiência não marcada");
-  if (s === "hoje") return el("span", "pill warn", "Audiência hoje" + hora);
-  if (s === "amanha") return el("span", "pill warn", "Audiência amanhã" + hora);
-  if (s === "futura") return el("span", "pill ok", "Audiência " + fmtData(c.dataAudiencia) + hora);
-  return el("span", "pill mute", "Audiência realizada em " + fmtData(c.dataAudiencia));
+  if (s === "semdata") return el("span", "pill info", daArea(c.area).sempreEvento ? "Perícia não marcada" : "Audiência não marcada");
+  if (s === "hoje") return el("span", "pill warn", nome + " hoje" + hora);
+  if (s === "amanha") return el("span", "pill warn", nome + " amanhã" + hora);
+  if (s === "futura") return el("span", "pill ok", nome + " " + fmtData(c.dataAudiencia) + hora);
+  return el("span", "pill mute", nome + " realizada em " + fmtData(c.dataAudiencia));
 }
 function textoAud(c) {
+  if (c.saiuManifestacao) return "Saiu por manifestação" + (c.dataAudiencia ? " em " + fmtData(c.dataAudiencia) : "");
   if (c.semAudiencia) return "Não tem";
   if (!c.audienciaMarcada || !c.dataAudiencia) return "Ainda não marcada";
   return fmtData(c.dataAudiencia) + (c.horaAudiencia ? " às " + c.horaAudiencia : "");
@@ -556,16 +577,17 @@ function textoContratante(c) {
   return (c.contratanteNome || "") + (c.parentesco ? (c.contratanteNome ? " (" + c.parentesco + ")" : c.parentesco) : "");
 }
 function resumoWhats(c) {
-  const l = ["*CASO*", "", "*Cliente:* " + c.autuado];
-  if (c.area) l.push("*Área:* " + c.area);
+  const cd = custodia(c), l = [cd ? "*AUDIÊNCIA DE CUSTÓDIA*" : "*CASO*", "", (cd ? "*Autuado:* " : "*Cliente:* ") + c.autuado];
+  if (c.area && !cd) l.push("*Área:* " + c.area);
   if (c.crime) l.push("*" + daArea(c.area).assunto + ":* " + c.crime);
   if (c.contraria) l.push("*" + (daArea(c.area).contra || "Parte contrária") + ":* " + c.contraria);
   for (const [k, v] of extrasDe(c)) if (v) l.push("*" + k + ":* " + v);
   if (c.numeroProcesso) l.push("*Processo:* " + c.numeroProcesso);
-  if (c.forum) l.push("*Fórum ou vara:* " + c.forum);
+  if (c.forum) l.push((cd ? "*Fórum:* " : "*Fórum ou vara:* ") + c.forum);
   if (c.estado) l.push("*Estado:* " + nomeUF(c.estado));
-  l.push("*Audiência:* " + textoAud(c));
-  if (Number(c.valor) > 0) l.push("*Honorários:* " + dinheiro(c.valor), "*Pagamento:* " + textoPagamento(c));
+  if (c.fase) l.push("*Etapa:* " + c.fase);
+  if (c.audienciaMarcada || !foraDaJustica(c)) l.push("*" + palavraEvento(c) + ":* " + textoAud(c) + (c.tipoAud ? " (" + c.tipoAud + ")" : ""));
+  if (Number(c.valor) > 0) l.push((cd ? "*Valor:* " : "*Honorários:* ") + dinheiro(c.valor)); if (cd ? devePagar(c) : Number(c.valor) > 0) l.push("*Pagamento:* " + textoPagamento(c));
   if (c.resultado) l.push("*Resultado:* " + textoResultado(c));
   if (textoContratante(c)) l.push("*" + (daArea(c.area).outro || {}).nome + ":* " + textoContratante(c));
   if (c.telefone) l.push("*Telefone:* " + c.telefone);
@@ -579,7 +601,7 @@ function resumoWhats(c) {
 // ---------- render: list of cases ----------
 function ordenar(a, b) {
   const rank = { hoje: 0, amanha: 1, futura: 2, semdata: 3, passada: 4, semaud: 5 };
-  const pos = (c) => (c.resultado ? 9 : rank[situacao(c)]), ra = pos(a), rb = pos(b);
+  const pos = (c) => (aberto(c) ? rank[situacao(c)] : 9), ra = pos(a), rb = pos(b);
   if (ra !== rb) return ra - rb;
   if (ra > 2) return (b.criadoEm || "").localeCompare(a.criadoEm || "");
   return ((a.dataAudiencia || "") + (a.horaAudiencia || "")).localeCompare((b.dataAudiencia || "") + (b.horaAudiencia || ""));
@@ -591,16 +613,17 @@ function renderLista() {
   const lista = custodias.filter((c) => {
     const s = situacao(c);
     if (area && c.area !== area) return false;
-    if (f === "ativas" && c.resultado) return false;
-    if (["hoje", "semdata", "semaud"].includes(f) && (s !== f || c.resultado)) return false;
+    if (f === "ativas" && !aberto(c)) return false;
+    if (["hoje", "semdata", "semaud"].includes(f) && (s !== f || !aberto(c))) return false;
     if (f === "marcada" && (!["hoje", "amanha", "futura"].includes(s) || c.resultado)) return false;
+    if (f === "manif" && !c.saiuManifestacao) return false;
     if (f === "passadas" && s !== "passada") return false;
     if (f === "pendente" && !pendente(c)) return false;
     if (f === "pago" && !pagou(c)) return false;
     if (f === "parcelado" && !parcelado(c)) return false;
-    if (f === "exito" && c.pagamento !== "exito") return false;
+    if (f === "exito" && (c.pagamento !== "exito" || custodia(c))) return false;
     if (["ganhou", "acordo", "perdeu", "concluido"].includes(f) && c.resultado !== f) return false;
-    if (q && ![c.autuado, c.area, c.crime, c.contraria, c.forum, c.contratanteNome, c.telefone, c.observacao, c.estado, UFS[c.estado], c.numeroProcesso].join(" ").toLowerCase().includes(q)) return false;
+    if (q && ![c.autuado, c.area, c.crime, c.fase, c.contraria, c.forum, c.contratanteNome, c.telefone, c.observacao, c.estado, UFS[c.estado], c.numeroProcesso].join(" ").toLowerCase().includes(q)) return false;
     return true;
   }).sort(ordenar);
 
@@ -619,7 +642,7 @@ function renderLista() {
     const pp = pillPagamento(c); if (pp) tags.appendChild(pp);
     if (tags.childElementCount) card.appendChild(tags);
     const grupos = el("div", "grupos"), arq = c.qtdArquivos;
-    for (const g of [[["Área", c.area], [daArea(c.area).assunto, c.crime], ["Processo", c.numeroProcesso]], [c.contraria || daArea(c.area).contra ? ["Contra", c.contraria] : (extrasDe(c)[0] || ["Situação", ""]).map((x, i) => (i ? x : x.replace(" do cliente", ""))), ["Fórum", textoForum(c)], ["Audiência", textoAud(c)]], [["Honorários", Number(c.valor) > 0 ? dinheiro(c.valor) : ""], ["Telefone", c.telefone], ["Arquivos", arq ? String(arq) : "Nenhum"]]]) {
+    for (const g of [[["Área", c.area], [custodia(c) ? "Crime" : daArea(c.area).assunto, c.crime], ["Processo", c.numeroProcesso]], [custodia(c) ? ["Contratante", textoContratante(c)] : c.contraria || daArea(c.area).contra ? ["Contra", c.contraria] : (extrasDe(c)[0] || ["Situação", ""]).map((x, i) => (i ? x : x.replace(" do cliente", ""))), foraDaJustica(c) ? ["Estado", nomeUF(c.estado)] : ["Fórum", textoForum(c)], custodia(c) ? ["Audiência", textoAud(c)] : ["Etapa", c.fase]], [[custodia(c) ? "Valor" : "Honorários", Number(c.valor) > 0 ? dinheiro(c.valor) : ""], ["Telefone", c.telefone], ["Arquivos", arq ? String(arq) : "Nenhum"]]]) {
       const kv = el("dl", "kv"); for (const [k, v] of g) { const p = el("div", v ? null : "falta"); p.append(el("dt", null, k + ":"), el("dd", null, v || "Não informado")); kv.append(p); } grupos.append(kv);
     }
     card.appendChild(grupos);
@@ -629,7 +652,7 @@ function renderLista() {
   });
 
   // strip
-  const abertos = custodias.filter((c) => !c.resultado), nHoje = abertos.filter((c) => situacao(c) === "hoje").length;
+  const abertos = custodias.filter(aberto), nHoje = abertos.filter((c) => situacao(c) === "hoje").length;
   const doMes = custodias.filter((c) => mesDe(c) === hoje().slice(0, 7)).length;
   const strip = $("strip"); strip.replaceChildren();
   const pend = custodias.filter(pendente).length;
@@ -666,7 +689,7 @@ $("search").addEventListener("input", renderLista);
 $("filter").addEventListener("change", renderLista);
 $("filter-area").addEventListener("change", renderLista);
 // Only the areas that have cases are worth filtering by.
-function pintarAreas() { const s = $("filter-area"), v = s.value, l = [...new Set(custodias.map((c) => c.area).filter(Boolean))].sort((a, b) => a.localeCompare(b)); s.replaceChildren(new Option("Todas as áreas", ""), ...l.map((a) => new Option(a, a))); s.value = l.includes(v) ? v : ""; s.hidden = l.length < 2; }
+function pintarAreas() { const s = $("filter-area"), v = s.value, l = [...new Set(custodias.map((c) => c.area).filter(Boolean))].sort((a, b) => a.localeCompare(b)); s.replaceChildren(new Option("Todas as áreas", ""), ...l.map((a) => new Option(a, a))); s.value = l.includes(v) ? v : ""; s.hidden = l.length < 2; const m = $("filter").querySelector("[value=manif]"); m.hidden = m.disabled = !l.includes("Criminal"); }
 
 // ---------- confirmation ----------
 function confirmar(titulo, texto, botao, perigo) {
@@ -757,21 +780,31 @@ let editId = null, novos = [], existentes = [], remover = new Set(), marcada = f
 const dlgForm = $("dlg-form");
 
 // Hearing: "sim" (scheduled), "nao" (not yet) or "sem" (this case has no hearing).
-let audiencia = "nao";
+let audiencia = "nao", antecip = "";
+const naCustodia = () => custodia({ area: $("f-area").value });
 function setAudiencia(v) {
-  audiencia = v; marcada = v === "sim";
-  $("aud-campos").hidden = !marcada;
-  $("seg-marcada").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === v)));
+  audiencia = v; marcada = v === "sim"; const saiu = v === "manif";
+  $("aud-campos").hidden = !marcada && !saiu; $("b-hora").hidden = saiu; $("l-data").textContent = saiu ? "Dia em que saiu" : "Dia";
+  if (saiu && !$("f-data").value) $("f-data").value = hoje();
+  setGrupo("seg-marcada", v);
 }
 $("seg-marcada").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => setAudiencia(b.dataset.v)));
 function setGrupo(id, v) { $(id).querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === v))); }
-function setResultado(v) { resultado = v; setGrupo("seg-resultado", v); }
-function setPagamento(v) { pagamento = v; setGrupo("seg-pagamento", v); $("campo-parcelas").hidden = v !== "parcelado"; resumoParcelas(); }
+function setResultado(v) { resultado = v; setGrupo("seg-resultado", v); mostrarPagamento(); }
+function setAntecipado(v) { antecip = v; setGrupo("seg-antecipado", v); mostrarPagamento(); }
+// In a custody the payment is either in advance or after the alvará. Everywhere else it is always asked.
+function pagamentoFinal() { return !naCustodia() ? pagamento : antecip === "avista" ? "pago" : antecip === "parcelado" ? "parcelado" : resultado === "ganhou" ? pagamento : "exito"; }
+function mostrarPagamento() {
+  const cd = naCustodia(); $("b-antecipado").hidden = !cd; $("b-pagamento").hidden = cd && (!!antecip || resultado !== "ganhou");
+  $(cd && antecip ? "b-antecipado" : "b-pagamento").append($("campo-parcelas")); $("campo-parcelas").hidden = pagamentoFinal() !== "parcelado"; resumoParcelas();
+}
+$("seg-antecipado").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => setAntecipado(b.dataset.v)));
+function setPagamento(v) { pagamento = v; setGrupo("seg-pagamento", v); mostrarPagamento(); }
 function resumoParcelas() {
   const box = $("parc-resumo");
-  if (pagamento !== "parcelado") { box.textContent = ""; return; }
+  if (pagamentoFinal() !== "parcelado") { box.textContent = ""; return; }
   const total = lerValor($("f-valor").value), vezes = Math.floor(Number($("f-vezes").value)) || 0, pago = lerValor($("f-japagou").value) || 0;
-  if (!(total > 0)) { box.textContent = "Preencha os honorários (aqui em cima) para ver as parcelas."; return; }
+  if (!(total > 0)) { box.textContent = naCustodia() ? "Preencha o valor cobrado na custódia (lá em cima) para ver as parcelas." : "Preencha os honorários (aqui em cima) para ver as parcelas."; return; }
   const linhas = [];
   if (vezes >= 2) linhas.push(vezes + "x de " + dinheiro(total / vezes));
   if (!isNaN(pago)) linhas.push("Já pagou " + dinheiro(pago) + " · Falta " + dinheiro(Math.max(0, total - pago)));
@@ -809,13 +842,32 @@ $("drop").addEventListener("drop", (e) => { if (e.dataTransfer && e.dataTransfer
 let extras = {};
 function lerExtras() { document.querySelectorAll("#f-extras [data-k]").forEach((i) => { extras[i.dataset.k] = i.value.trim(); }); }
 function mostrarExtras() { document.querySelectorAll("#f-extras [data-se]").forEach((d) => { const [k, v] = d.dataset.se.split("|"); d.hidden = document.querySelector('#f-extras [data-k="' + k + '"]').value !== v; }); }
+const ORDEM = ["b-nome", "b-crime", "campo-contraria", "b-fase", "f-extras", "b-processo", "b-forum", "b-audiencia", "b-valor", "b-pagamento", "b-resultado", "b-contato", "b-obs", "campo-recado", "b-arquivos"];
+const ORDEM_CUSTODIA = ["b-nome", "b-processo", "b-valor", "b-crimeforum", "b-audiencia", "b-antecipado", "b-resultado", "b-pagamento", "b-contato", "b-obs", "campo-recado", "b-link", "b-arquivos"];
+// Which stage the case is in decides whether number, court and hearing are asked. Custodies always have them.
+function porFase(mudou) {
+  const area = $("f-area").value, A = daArea(area), cd = !!A.custodia, f = $("f-fase").value, fora = !cd && (!f || A.fora.includes(f));
+  $("b-fase").hidden = $("b-tipoaud").hidden = cd; $("b-numero").hidden = $("b-forum").hidden = fora; $("b-audiencia").hidden = fora && !(A.sempreEvento && f);
+  if (mudou && !cd && !$("f-data").value) setAudiencia(A.semAud || (fora && !A.sempreEvento) ? "sem" : "nao");
+}
+$("f-fase").addEventListener("change", () => porFase(true));
+function opcoes(id, l) { const s = $(id), v = s.value; s.replaceChildren(new Option("Escolha", ""), ...l.map((x) => new Option(x, x))); s.value = l.includes(v) ? v : ""; }
 function porArea() {
-  const area = $("f-area").value, A = daArea(area); lerExtras();
+  const area = $("f-area").value, A = daArea(area), cd = !!A.custodia; lerExtras();
+  // the same fields, in the order of each kind of form
+  $("f-resto").append(...(cd ? ORDEM_CUSTODIA : ORDEM).map($)); if (cd) { $("b-crimeforum").append($("b-crime"), $("b-forum")); $("b-contato").append($("campo-outro"), $("b-telefone")); } else { $("aud-campos").append($("b-link")); $("b-contato").append($("b-telefone"), $("campo-outro")); }
+  $("form").classList.toggle("custodia", cd); $("seg-marcada").querySelector("[data-v=sem]").textContent = A.sempreEvento ? "Não tem" : "Não tem audiência";
+  $("b-crimeforum").hidden = !cd; $("l-autuado").textContent = cd ? "Nome do autuado" : "Nome do cliente"; $("f-autuado").placeholder = cd ? "" : "Pessoa ou empresa"; $("l-forum").textContent = cd ? "Fórum" : "Fórum ou vara"; $("l-valor").textContent = cd ? "Valor cobrado na custódia (R$)" : "Honorários (R$)";
+  $("l-resultado").textContent = cd ? "Resultado da audiência" : "Resultado do caso"; $("l-contato").textContent = cd ? "Contratante" : "Contato"; $("f-contratante").placeholder = cd ? "" : "Se não for o cliente";
+  $("form-title").textContent = (editId ? "Editar " : cd ? "Nova " : "Novo ") + (cd ? "custódia" : "caso"); $("btn-save").textContent = cd ? "Salvar custódia" : "Salvar caso";
+  const so = (id, v, mostra) => { $(id).querySelector('[data-v="' + v + '"]').hidden = !mostra; }; so("seg-marcada", "sem", !cd); so("seg-marcada", "manif", cd); so("seg-pagamento", "exito", !cd); for (const v of ["acordo", "concluido"]) so("seg-resultado", v, !cd || resultado === v);
+  const pg = (v, t) => { $("seg-pagamento").querySelector('[data-v="' + v + '"]').textContent = t; }; pg("pendente", cd ? "Ainda não foi realizado" : "Ainda não pagou"); pg("pago", cd ? "Já foi realizado" : "Já pagou");
   $("f-resto").hidden = $("btn-save").hidden = !area; $("f-area-dica").hidden = !!area;
-  $("l-crime").textContent = A.assunto; $("f-crime").placeholder = A.ex; $("f-forum").placeholder = A.forum; $("l-evento").textContent = A.evento;
-  $("campo-contraria").hidden = !A.contra; $("l-contraria").textContent = A.contra;
-  $("campo-outro").hidden = !A.outro; if (A.outro) { $("l-contratante").textContent = A.outro.nome; $("l-parentesco").textContent = A.outro.lig; $("f-parentesco").placeholder = A.outro.ex; $("lista-parentesco").replaceChildren(...A.outro.lista.map((x) => new Option("", x))); }
-  $("campo-recado").hidden = !A.recado; $("dica-concluido").hidden = !!A.res.perdeu;
+  $("l-crime").textContent = A.assunto; $("f-crime").placeholder = A.ex; $("f-forum").placeholder = A.forum; $("l-evento").textContent = cd ? "Audiência" : A.evento;
+  $("campo-contraria").hidden = !A.contra; $("l-contraria").textContent = A.contra; $("f-contraria").placeholder = A.exContra;
+  $("campo-outro").hidden = !A.outro; if (A.outro) { $("l-contratante").textContent = cd ? "Nome" : A.outro.nome; $("l-parentesco").textContent = A.outro.lig; $("f-parentesco").placeholder = A.outro.ex; $("lista-parentesco").replaceChildren(...A.outro.lista.map((x) => new Option("", x))); }
+  opcoes("f-fase", fasesDe(A)); opcoes("f-tipoaud", A.auds); porFase(false);
+  $("campo-recado").hidden = !A.recado; $("dica-concluido").hidden = !!A.res.perdeu; mostrarPagamento();
   $("seg-resultado").querySelectorAll("button").forEach((b) => { b.textContent = textoResultado({ area, resultado: b.dataset.v }); });
   $("f-extras").replaceChildren(...A.campos.map(([k, t, tipo, seK, seV, ex]) => {
     const d = el("div", "field"), l = el("label", null, t), i = Array.isArray(tipo) ? el("select") : el("input"); i.id = "x-" + k; l.htmlFor = i.id; i.dataset.k = k; i.autocomplete = "off"; if (ex) i.placeholder = ex;
@@ -823,11 +875,14 @@ function porArea() {
     i.value = extras[k] || ""; i.addEventListener("change", mostrarExtras); if (seK) d.dataset.se = seK + "|" + seV; d.append(l, i); return d;
   })); $("f-extras").hidden = !A.campos.length; mostrarExtras();
 }
-$("f-area").addEventListener("change", porArea);
+$("f-area").addEventListener("change", () => { // answers the other kind of form does not have become the closest one it has
+  if (naCustodia()) { if (audiencia === "sem") setAudiencia("nao"); if (pagamento === "exito") setPagamento("pendente"); if (resultado === "acordo" || resultado === "concluido") setResultado(""); }
+  else { if (audiencia === "manif") setAudiencia("sem"); if (antecip) { setPagamento(antecip === "avista" ? "pago" : "parcelado"); setAntecipado(""); } }
+  porArea(); porFase(true);
+});
 
 async function abrirForm(c) {
   editId = c ? c.id : null; novos = []; existentes = []; remover = new Set();
-  $("form-title").textContent = c ? "Editar caso" : "Novo caso";
   $("f-autuado").value = c ? c.autuado || "" : "";
   let ultimaUF = "", ultimaArea = ""; try { ultimaUF = localStorage.getItem("st-custodias-uf") || ""; ultimaArea = localStorage.getItem("st-casos-area") || ""; } catch (e) {}
   $("f-estado").value = c ? c.estado || "" : (UFS[ultimaUF] ? ultimaUF : "");
@@ -842,17 +897,18 @@ async function abrirForm(c) {
   setResultado(c ? c.resultado || "" : "");
   $("f-vezes").value = c && c.parcelasTotal ? c.parcelasTotal : "";
   $("f-japagou").value = c && Number(c.valorPago) > 0 ? valorInput(c.valorPago) : "";
-  setPagamento(c && c.pagamento || "pendente");
+  const cd = !!c && custodia(c), adiantou = !cd ? "" : c.pagamentoAntecipado || (c.resultado === "ganhou" ? "" : c.pagamento === "pago" ? "avista" : c.pagamento === "parcelado" ? "parcelado" : "");
+  setPagamento(!c || adiantou || (cd && c.pagamento === "exito") ? "pendente" : c.pagamento || "pendente"); setAntecipado(adiantou);
   $("f-data").value = c ? c.dataAudiencia || "" : "";
   $("f-hora").value = c ? c.horaAudiencia || "" : "";
-  setAudiencia(c && c.semAudiencia ? "sem" : c && c.audienciaMarcada ? "sim" : "nao");
+  setAudiencia(cd && c.saiuManifestacao ? "manif" : c && c.semAudiencia && !cd ? "sem" : c && c.audienciaMarcada ? "sim" : "nao");
   $("f-contratante").value = c ? c.contratanteNome || "" : "";
   $("f-parentesco").value = c ? c.parentesco || "" : "";
   $("f-telefone").value = c ? c.telefone || "" : "";
   $("f-obs").value = c ? c.observacao || "" : "";
   $("f-recado").value = c ? c.recado || "" : "";
   $("f-link").value = c ? c.linkAudiencia || "" : "";
-  porArea();
+  porArea(); for (const [id, v] of [["f-fase", c && c.fase], ["f-tipoaud", c && c.tipoAud]]) $(id).value = v || ""; porFase(!c);
   $("form-err").hidden = true; $("form-progress").hidden = true; $("btn-save").disabled = false;
   renderArquivosForm();
   try { dlgForm.showModal(); } catch (e) { dlgForm.setAttribute("open", ""); }
@@ -866,33 +922,37 @@ $("form").addEventListener("submit", async (ev) => {
   const err = (m) => { $("form-err").textContent = m; $("form-err").hidden = false; };
   $("form-err").hidden = true;
   const autuado = $("f-autuado").value.trim();
-  if (!autuado) return err("Informe o nome do cliente.");
+  const cd = naCustodia(), pagto = pagamentoFinal(), saiu = audiencia === "manif";
+  if (!autuado) return err(cd ? "Informe o nome do autuado." : "Informe o nome do cliente.");
   if (!$("f-area").value) return err("Escolha a área do caso.");
+  if (!cd && !$("f-fase").value) return err("Escolha em que pé o caso está.");
+  const fora = $("b-numero").hidden, semEvento = $("b-audiencia").hidden; if (semEvento) setAudiencia("sem");
   const A = daArea($("f-area").value), guardar = {}; lerExtras();
   for (const [k, t, , seK, seV] of A.campos) { let v = extras[k] || ""; if (seK && extras[seK] !== seV) v = ""; if (v && / \(R\$\)$/.test(t)) { v = lerValor(v); if (isNaN(v)) return err(t.replace(" (R$)", "") + ": escreva assim: 3.000,00"); } if (v) guardar[k] = v; }
   const valor = lerValor($("f-valor").value);
   if (isNaN(valor)) return err("O valor não ficou certo. Escreva assim: 3.000,00");
-  const ehParcelado = pagamento === "parcelado";
+  const ehParcelado = pagto === "parcelado";
   const vezes = Math.floor(Number($("f-vezes").value)) || 0;
   const jaPagou = lerValor($("f-japagou").value);
   if (ehParcelado && !(vezes >= 2 && vezes <= 60)) return err("Informe em quantas vezes foi parcelado (de 2 a 60).");
   if (ehParcelado && isNaN(jaPagou)) return err("O valor já pago não ficou certo. Escreva assim: 600,00");
-  if (ehParcelado && valor > 0 && jaPagou > valor + 0.005) return err("O valor já pago passa do valor dos honorários.");
+  if (ehParcelado && valor > 0 && jaPagou > valor + 0.005) return err(cd ? "O valor já pago passa do valor cobrado na custódia." : "O valor já pago passa do valor dos honorários.");
   if (marcada && !$("f-data").value) return err("Informe o dia da audiência, ou marque \"Ainda não marcada\".");
-  let linkLimpo = marcada ? $("f-link").value.trim() : "";
+  if (saiu && !$("f-data").value) return err("Informe o dia em que saiu por manifestação.");
+  let linkLimpo = marcada || cd ? $("f-link").value.trim() : "";
   if (linkLimpo && !/^https?:\/\//i.test(linkLimpo)) linkLimpo = "https://" + linkLimpo;
   if (linkLimpo && !/^https?:\/\/[^\s]+\.[^\s]+/i.test(linkLimpo)) return err("O link da audiência não parece certo. Copie e cole o link inteiro.");
   const antigo = editId ? custodias.find((x) => x.id === editId) : null;
   const ref = editId ? doc(fs, "custodias", editId) : doc(colCust);
   const agora = new Date().toISOString();
   const body = {
-    autuado, area: $("f-area").value, extras: guardar, contraria: A.contra ? $("f-contraria").value.trim() : "", estado: $("f-estado").value, numeroProcesso: $("f-processo").value.trim(), valor, crime: $("f-crime").value.trim(), forum: $("f-forum").value.trim(),
-    semAudiencia: audiencia === "sem", saiuManifestacao: false,
+    autuado, area: $("f-area").value, fase: cd ? "" : $("f-fase").value, tipoAud: marcada && !cd ? $("f-tipoaud").value : "", extras: guardar, contraria: A.contra ? $("f-contraria").value.trim() : "", estado: $("f-estado").value, numeroProcesso: fora ? "" : $("f-processo").value.trim(), valor, crime: $("f-crime").value.trim(), forum: fora ? "" : $("f-forum").value.trim(),
+    semAudiencia: audiencia === "sem" || saiu, saiuManifestacao: saiu,
     audienciaMarcada: marcada,
-    dataAudiencia: marcada ? $("f-data").value : "",
+    dataAudiencia: marcada || saiu ? $("f-data").value : "",
     horaAudiencia: marcada ? $("f-hora").value : "",
     contratanteNome: A.outro ? $("f-contratante").value.trim() : "", parentesco: A.outro ? $("f-parentesco").value.trim() : "", telefone: $("f-telefone").value.trim(),
-    resultado, pagamento, pagamentoAntecipado: "",
+    resultado, pagamento: pagto, pagamentoAntecipado: cd ? antecip : "",
     parcelasTotal: ehParcelado ? vezes : 0,
     valorPago: ehParcelado ? (jaPagou || 0) : 0,
     observacao: $("f-obs").value.trim(),
@@ -917,7 +977,7 @@ $("form").addEventListener("submit", async (ev) => {
     const total = (await listarArquivos(ref.id)).length;
     await updateDoc(ref, { qtdArquivos: total });
     dlgForm.close();
-    toast(editId ? "Caso atualizado." : "Caso de " + autuado + " salvo.");
+    toast(cd ? (editId ? "Custódia atualizada." : "Custódia de " + autuado + " salva.") : editId ? "Caso atualizado." : "Caso de " + autuado + " salvo.");
   } catch (e) {
     $("btn-save").disabled = false; prog.hidden = true;
     if (e && e.code === "permission-denied") err((prog.hidden ? "" : "O caso foi salvo, mas o arquivo não. ") + "Você pode ver, mas não alterar.");
@@ -932,16 +992,22 @@ async function abrirDetalhe(id) {
   const box = $("detail"); box.replaceChildren();
   const head = el("div", "detail-head");
   const t = el("div"); t.style.minWidth = "0";
-  t.append(el("span", "label", "Cliente"), el("h2", null, c.autuado));
+  t.append(el("span", "label", custodia(c) ? "Autuado" : "Cliente"), el("h2", null, c.autuado));
   head.append(t, pillAud(c));
   box.appendChild(head);
 
   let kv; const grupo = (t) => { kv = el("dl", "kv"); box.append(el("h3", "det-tit", t), kv); };
   const add = (k, v) => { kv.append(el("dt", null, k + ":"), el("dd", v ? null : "falta", v || "Não informado")); };
-  grupo("Caso"); add("Área", c.area); const A = daArea(c.area); add(A.assunto, c.crime); if (A.contra || c.contraria) add(A.contra || "Parte contrária", c.contraria); extrasDe(c).forEach(([k, v]) => { if (v) add(k, v); }); add("Nº do processo", c.numeroProcesso); add("Fórum ou vara", c.forum); add("Estado", nomeUF(c.estado)); add("Resultado", textoResultado(c)); add("Cadastrado em", c.dataFechamento ? fmtData(c.dataFechamento) : "");
-  grupo("Honorários"); add("Valor", Number(c.valor) > 0 ? dinheiro(c.valor) : ""); add("Pagamento", textoPagamento(c));
-  grupo("Contato"); add("Telefone", c.telefone); if (textoContratante(c)) add((A.outro || {}).nome || "Quem contratou", textoContratante(c));
-  grupo(A.evento.replace("Próxima ", "").replace(/^./, (x) => x.toUpperCase())); add("Data", textoAud(c));
+  if (custodia(c)) {
+    grupo("Caso"); add("Área", c.area); add("Estado", nomeUF(c.estado)); add("Nº do processo", c.numeroProcesso); add("Crime", c.crime); add("Fechada em", c.dataFechamento ? fmtData(c.dataFechamento) : ""); add("Valor", Number(c.valor) > 0 ? dinheiro(c.valor) : ""); if (devePagar(c)) add("Pagamento", textoPagamento(c));
+    grupo("Contratante"); add("Nome", textoContratante(c)); add("Telefone", c.telefone);
+    grupo("Audiência"); add("Data", textoAud(c)); add("Fórum", c.forum); add("Resultado", textoResultado(c));
+  } else {
+  grupo("Caso"); add("Área", c.area); const A = daArea(c.area); add(A.assunto, c.crime); if (A.contra || c.contraria) add(A.contra || "Parte contrária", c.contraria); add("Em que pé está", c.fase); extrasDe(c).forEach(([k, v]) => { if (v) add(k, v); }); if (!foraDaJustica(c)) { add("Nº do processo", c.numeroProcesso); add("Fórum ou vara", c.forum); } add("Estado", nomeUF(c.estado)); add("Resultado", textoResultado(c)); add("Cadastrado em", c.dataFechamento ? fmtData(c.dataFechamento) : "");
+    grupo("Honorários"); add("Valor", Number(c.valor) > 0 ? dinheiro(c.valor) : ""); add("Pagamento", textoPagamento(c));
+    grupo("Contato"); add("Telefone", c.telefone); if (textoContratante(c)) add((A.outro || {}).nome || "Quem contratou", textoContratante(c));
+    if (c.audienciaMarcada || !foraDaJustica(c)) { grupo(palavraEvento(c)); add("Data", textoAud(c)); if (c.tipoAud) add("Tipo", c.tipoAud); }
+  }
   if (c.linkAudiencia && /^https?:\/\//i.test(c.linkAudiencia)) {
     kv.appendChild(el("dt", null, "Link:"));
     const dd = el("dd"); const a = el("a", "link", "Abrir link da audiência"); a.href = c.linkAudiencia; a.target = "_blank"; a.rel = "noopener";

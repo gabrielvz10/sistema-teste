@@ -3,22 +3,30 @@
 // there ("campos"), who else can hire ("outro") and the words for the result. A field left out is not shown.
 const PARENTES = ["Mãe", "Pai", "Esposa", "Marido", "Companheira", "Companheiro", "Filho(a)", "Irmão(ã)", "Avó", "Avô", "Tio(a)", "Primo(a)", "Amigo(a)"];
 const familiar = { nome: "Quem contratou", lig: "Parentesco", ex: "Ex.: Mãe", lista: PARENTES }, empresa = { nome: "Quem responde pela empresa", lig: "Cargo", ex: "Ex.: Sócia", lista: ["Sócio(a)", "Diretor(a)", "Gerente", "RH", "Financeiro"] };
-const COMUM = { assunto: "Assunto", varios: "Assuntos mais comuns", ex: "", contra: "Parte contrária", forum: "Ex.: 2ª Vara Cível de Vitória", campos: [], evento: "Próxima audiência", res: {} };
+// fora = stages before (or without) going to court: no case number, court or hearing is asked there. NA_JUSTICA = the ones after.
+// auds = kinds of hearing. semAud = areas decided on documents, where having no hearing is the usual.
+const NA_JUSTICA = ["Na Justiça", "Em recurso", "Execução da sentença"];
+const COMUM = { assunto: "Assunto", varios: "Assuntos mais comuns", ex: "", contra: "Parte contrária", exContra: "", forum: "Ex.: 2ª Vara Cível de Vitória", campos: [], evento: "Próxima audiência", res: {}, fora: ["Ainda não entrou na Justiça", "Tentando acordo"], auds: ["Conciliação", "Instrução (testemunhas)"] };
 const POR_AREA = {
-  "Administrativo": { ex: "Ex.: Concurso público, servidor", contra: "Órgão público", forum: "Ex.: Vara da Fazenda Pública", campos: [["adm", "Nº do processo administrativo"]] },
-  "Bancário": { ex: "Ex.: Juros abusivos", contra: "Banco", campos: [["contrato", "Nº do contrato"], ["divida", "Valor discutido (R$)"]] },
+  "Administrativo": { ex: "Ex.: Concurso público, multa, licitação", contra: "Órgão público", exContra: "Ex.: Prefeitura da Serra", forum: "Ex.: Vara da Fazenda Pública", fora: ["Ainda não entrou na Justiça", "Defesa no próprio órgão"], semAud: true, campos: [["adm", "Nº do processo administrativo"]] },
+  "Bancário": { ex: "Ex.: Juros abusivos, superendividamento", contra: "Banco", fora: ["Ainda não entrou na Justiça", "Negociando com o banco"], semAud: true, campos: [["contrato", "Nº do contrato"], ["divida", "Valor discutido (R$)"]] },
   "Cível": { ex: "Ex.: Cobrança, indenização", campos: [["causa", "Valor da causa (R$)"]] },
-  "Consumidor": { ex: "Ex.: Nome negativado, produto com defeito", contra: "Empresa reclamada", forum: "Ex.: Juizado Especial da Serra", campos: [["causa", "Valor pedido (R$)"]] },
-  "Criminal": { assunto: "Crime", varios: "Crimes mais comuns", ex: "Ex.: Furto (art. 155)", contra: "", forum: "Ex.: Vara Criminal de Vitória", evento: "Próxima audiência", campos: [["situacao", "Situação do cliente", ["Solto(a)", "Preso(a)", "Prisão domiciliar", "Tornozeleira"]], ["local", "Onde está preso(a)", null, "situacao", "Preso(a)"]], outro: familiar, recado: "Recado do familiar",
-    res: { ganhou: "Solto ou absolvido", acordo: "Acordo (ANPP)", perdeu: "Preso ou condenado" } },
-  "Empresarial": { ex: "Ex.: Contrato social, recuperação", forum: "Ex.: Vara Empresarial de Vitória", campos: [["cnpj", "CNPJ do cliente"], ["causa", "Valor da causa (R$)"]], outro: empresa },
-  "Família e sucessões": { ex: "Ex.: Divórcio, pensão, inventário", contra: "Outra parte", forum: "Ex.: 1ª Vara de Família da Serra", campos: [["filhos", "Filhos menores", null, "", "", "Nome e idade"], ["bens", "Bens a dividir", null, "", "", "Ex.: Casa e carro"]], outro: familiar },
-  "Imobiliário": { ex: "Ex.: Despejo, usucapião", campos: [["imovel", "Endereço do imóvel"], ["causa", "Valor da causa (R$)"]] },
-  "Previdenciário": { assunto: "Benefício", varios: "Benefícios mais comuns", ex: "Ex.: Aposentadoria, BPC", contra: "", forum: "Ex.: Justiça Federal de Vitória", evento: "Próxima perícia ou audiência", campos: [["inss", "Pedido no INSS", ["Ainda não pediu", "Em análise", "Negado", "Concedido", "Cortado"]], ["nb", "Nº do benefício"]], outro: familiar, res: { ganhou: "Benefício concedido", perdeu: "Benefício negado" } },
-  "Trabalhista": { ex: "Ex.: Horas extras, rescisão", contra: "Outra parte", forum: "Ex.: 3ª Vara do Trabalho de Vitória", campos: [["lado", "O cliente é", ["Empregado(a)", "Empresa"]], ["funcao", "Função"], ["entrada", "Entrou no emprego em", "data"], ["saida", "Saiu do emprego em", "data"]] },
-  "Tributário": { ex: "Ex.: ICMS, IPTU, execução fiscal", contra: "Quem está cobrando", forum: "Ex.: Vara da Fazenda Pública", campos: [["divida", "Valor da dívida (R$)"], ["cda", "Nº da dívida ativa (CDA)"]], outro: empresa },
+  "Consumidor": { ex: "Ex.: Nome negativado, produto com defeito", contra: "Empresa reclamada", forum: "Ex.: Juizado Especial da Serra", fora: ["Ainda não entrou na Justiça", "Reclamação no Procon"], campos: [["causa", "Valor pedido (R$)"]] },
+  // Criminal is the custody hearing: its own form, words and rules ("custodia").
+  "Criminal": { custodia: true, assunto: "Crime cometido", varios: "Crimes mais comuns", ex: "Ex.: Tráfico (art. 33)", contra: "", forum: "Ex.: Fórum de Vitória", outro: { ...familiar, nome: "Contratante", lista: [...PARENTES, "O próprio autuado"] }, recado: "Recado do familiar",
+    res: { "": "Aguardando", ganhou: "Recebeu alvará", perdeu: "Ficou preso" } },
+  "Empresarial": { ex: "Ex.: Contrato social, recuperação", forum: "Ex.: Vara Empresarial de Vitória", fora: ["Consultoria ou contrato", "Tentando acordo", "Ainda não entrou na Justiça"], semAud: true, campos: [["cnpj", "CNPJ do cliente"], ["causa", "Valor da causa (R$)"]], outro: empresa },
+  "Família e sucessões": { ex: "Ex.: Divórcio, pensão, inventário", contra: "Outra parte ou herdeiros", forum: "Ex.: 1ª Vara de Família da Serra", fora: ["Ainda não entrou na Justiça", "No cartório"], auds: ["Conciliação ou mediação", "Instrução (testemunhas)"], campos: [["filhos", "Filhos menores", null, "", "", "Nome e idade"], ["bens", "Bens a dividir", null, "", "", "Ex.: Casa e carro"]], outro: familiar },
+  "Imobiliário": { ex: "Ex.: Despejo, usucapião", fora: ["Ainda não entrou na Justiça", "Tentando acordo", "No cartório"], auds: ["Conciliação", "Justificação (liminar)", "Instrução (testemunhas)"], campos: [["imovel", "Endereço do imóvel"], ["causa", "Valor da causa (R$)"]] },
+  "Previdenciário": { assunto: "Benefício", varios: "Benefícios mais comuns", ex: "Ex.: Aposentadoria, BPC", contra: "", forum: "Ex.: Justiça Federal de Vitória", evento: "Próxima perícia ou audiência", sempreEvento: true, fora: ["Juntando documentos", "Pedido em análise no INSS", "Negado pelo INSS", "Recurso no INSS"], auds: ["Perícia médica", "Avaliação social", "Audiência (testemunhas)"], campos: [["der", "Dia do pedido no INSS", "data"], ["nb", "Nº do benefício"]], outro: familiar, res: { ganhou: "Benefício concedido", acordo: "Acordo com o INSS", perdeu: "Benefício negado" } },
+  "Trabalhista": { ex: "Ex.: Horas extras, rescisão", contra: "Outra parte", exContra: "Empresa ou empregado", forum: "Ex.: 3ª Vara do Trabalho de Vitória", auds: ["Una (tudo no mesmo dia)", "Inicial", "Instrução (testemunhas)", "Conciliação"], campos: [["lado", "O cliente é", ["Empregado(a)", "Empresa"]], ["funcao", "Função"], ["entrada", "Entrou no emprego em", "data"], ["saida", "Saiu do emprego em", "data"], ["salario", "Último salário (R$)"]] },
+  "Tributário": { ex: "Ex.: ICMS, IPTU, execução fiscal", contra: "Órgão que cobra", exContra: "Ex.: Receita Federal, prefeitura", forum: "Ex.: Vara da Fazenda Pública", fora: ["Ainda não entrou na Justiça", "Defesa no próprio órgão"], semAud: true, campos: [["divida", "Valor da dívida (R$)"], ["cda", "Nº da dívida ativa (CDA)"]], outro: empresa, res: { acordo: "Acordo ou parcelamento" } },
   "Outra": {},
 };
+export const fasesDe = (A) => [...A.fora, ...NA_JUSTICA];
+export const foraDaJustica = (c) => c.area !== "Criminal" && daArea(c.area).fora.includes(c.fase);
+// "Perícia" or "Audiência", as the lawyer calls that appointment
+export const palavraEvento = (c) => (/^(Perícia|Avaliação)/.test(c.tipoAud || "") ? "Perícia" : "Audiência");
 export const AREAS = Object.keys(POR_AREA);
 export const daArea = (a) => ({ ...COMUM, ...(POR_AREA[a] || {}) });
 // The office picks its areas in Ajustes. None picked = all of them. "atual" keeps the area of an old case on the list.
@@ -28,6 +36,7 @@ export const textoResultado = (c) => daArea(c.area).res[c.resultado] || (RESULTA
 export const corResultado = (c) => (RESULTADOS[c.resultado] || RESULTADOS[""])[1];
 
 // Records from before "área" existed used other words for the result and the payment. They are read as today's words.
+export const custodia = (c) => c.area === "Criminal";
 export function normal(c) {
   if (c.area !== undefined) return c;
   const ant = c.pagamentoAntecipado, solto = c.resultado === "alvara";
@@ -51,7 +60,9 @@ export const pendente = (c) => devePagar(c) && !pagou(c);
 const BRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 // [colour, text] of the payment tag, or null when there is nothing to say
 export function etiquetaPagamento(c) {
-  if (!devePagar(c)) return ["info", "Só paga se ganhar"];
-  if (parcelado(c)) { const p = parc(c); return p.quitado ? ["ok", "Parcelado · quitado"] : ["warn", "Parcelado" + (p.vezes ? " " + p.pagas + "/" + p.vezes : "") + (p.total ? " · falta " + BRL.format(p.falta) : "")]; }
+  if (!devePagar(c)) return custodia(c) ? null : ["info", "Só paga se ganhar"];
+  if (c.pagamentoAntecipado === "avista") return ["ok", "Pagamento antecipado"];
+  const nome = c.pagamentoAntecipado === "parcelado" ? "Antecipado · parcelado" : "Parcelado";
+  if (parcelado(c)) { const p = parc(c); return p.quitado ? ["ok", nome + " · quitado"] : ["warn", nome + (p.vezes ? " " + p.pagas + "/" + p.vezes : "") + (p.total ? " · falta " + BRL.format(p.falta) : "")]; }
   return pagou(c) ? ["ok", "Pago"] : Number(c.valor) > 0 || c.pagamento === "exito" ? ["warn", "Pagamento pendente"] : null;
 }

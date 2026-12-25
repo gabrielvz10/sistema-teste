@@ -14,7 +14,7 @@ import { daArea, textoResultado } from "./casos.js";
 let mes = "", ver = "n", tira = null, area = "";
 export function desenhar(caixa, todos, u) {
   const areas = [...new Set(todos.map((c) => c.area).filter(Boolean))].sort((a, b) => a.localeCompare(b)); if (!areas.includes(area)) area = "";
-  const lista = area ? todos.filter((c) => c.area === area) : todos, A0 = daArea(area), palavra = (r) => textoResultado({ area, resultado: r });
+  const lista = area ? todos.filter((c) => c.area === area) : todos, A0 = daArea(area), cd = !!A0.custodia, palavra = (r) => textoResultado({ area, resultado: r });
   if (tira) tira.disconnect();
   const agora = u.hoje().slice(0, 7), diaHoje = +u.hoje().slice(8), dia = (c) => +(c.dataFechamento || c.criadoEm || "").slice(8, 10) || 1;
   if (!mes || mes > agora) mes = agora;
@@ -52,11 +52,11 @@ export function desenhar(caixa, todos, u) {
     return el("div", "stat", el("span", "label", r), el("span", "v", v), el("span", "s", x, x ? " " : null, o.obs || (x ? "contra " + nome(ant) : temAnt ? "Sem comparação com " + nome(ant) : ""))); };
   const nums = el("div", "est-nums",
     bloco("Casos novos", String(A.n), A.n, B.n), bloco("Honorários fechados", real(A.valor), A.valor, B.valor),
-    bloco("Valor médio", A.medio == null ? "—" : real(A.medio), A.medio, B.medio), bloco("Ganhou ou fez acordo", A.taxa == null ? "—" : pct(A.taxa), A.taxa, B.taxa, { pontos: true }));
+    bloco("Valor médio", A.medio == null ? "—" : real(A.medio), A.medio, B.medio), bloco(cd ? "Conseguiram alvará" : "Ganhou ou fez acordo", A.taxa == null ? "—" : pct(A.taxa), A.taxa, B.taxa, { pontos: true }));
 
   // ---------- last 12 months ----------
   const ms = []; for (let m = mais(agora, -11); m <= agora; m = mais(m, 1)) if (m >= primeiro || m > mais(agora, -6)) ms.push(m);
-  const M = ms.map((m) => ({ m, ...contas(de(m)) })), OPC = { n: ["Quantidade", (c) => c.n, (v) => dec(v), (v) => cust(v)], valor: ["Valor", (c) => c.valor, realCurto, real], medio: ["Valor médio", (c) => c.medio, realCurto, real], taxa: ["Resultado", (c) => c.taxa, pct, (v) => pct(v) + " com vitória ou acordo"] };
+  const M = ms.map((m) => ({ m, ...contas(de(m)) })), OPC = { n: ["Quantidade", (c) => c.n, (v) => dec(v), (v) => cust(v)], valor: ["Valor", (c) => c.valor, realCurto, real], medio: ["Valor médio", (c) => c.medio, realCurto, real], taxa: [cd ? "Alvarás" : "Resultado", (c) => c.taxa, pct, (v) => pct(v) + (cd ? " com alvará" : " com vitória ou acordo")] };
   const [, pega, eixo, texto] = OPC[ver], fechados = M.filter((x) => x.m < agora && x.m >= primeiro && pega(x) != null), media = fechados.length ? soma(fechados, pega) / fechados.length : null;
   const botoes = el("div", "est-seg", Object.entries(OPC).map(([k, [t]]) => { const b = el("button", "", t); b.type = "button"; b.setAttribute("aria-pressed", String(k === ver)); b.addEventListener("click", () => { ver = k; desenhar(caixa, todos, u); caixa.querySelector(".est-seg [aria-pressed=true]").focus({ preventScroll: true }); }); return b; }));
   const g1 = el("div", "grafico"), p1 = painel("Mês a mês", media == null ? "A média aparece quando o primeiro mês terminar." : "Média de " + (ver === "n" ? dec(media) + " casos por mês" : (ver === "taxa" ? pct(media) : real(media)) + " por mês") + (M.some((x) => x.m === agora) ? ", sem contar " + nome(agora) + ", que ainda não acabou." : "."), g1, botoes);
@@ -70,8 +70,8 @@ export function desenhar(caixa, todos, u) {
   const partes = (t, sub, l, fmt) => { const tot = soma(l, (x) => x[1]); if (!tot) return painel(t, sub, el("p", "est-vazio", "Ainda não há números neste mês."));
     return painel(t, sub, el("div", "est-pilha", el("div", "partes", l.filter((x) => x[1]).map(([r, v, c]) => { const p = el("i", c, v / tot >= 0.13 ? pct(v / tot * 100) : ""); p.style.flexGrow = v; dica(p, () => [fmt(v), r + ", " + pct(v / tot * 100)]); return p; })),
       el("dl", "partes-leg", l.map(([r, v, c]) => el("div", "", el("dt", "", el("i", c), r), el("dd", "", fmt(v))))))); };
-  const p3 = partes("Resultado", "Dos casos que entraram em " + nome(mes) + ".", [[palavra("ganhou"), A.ganhos, "ok"], [palavra("acordo"), A.acordos, "acordo"], [palavra("perdeu"), A.perdas, "bad"], ["Concluído", A.feitos, "feito"], ["Em andamento", A.abertos, "neutro"]], String);
-  const p4 = partes("Pagamento", "Quem só paga se ganhar entra aqui depois da vitória ou do acordo.", [["Já recebido", A.recebido, "ok"], ["Falta receber", A.falta, "warn"]], real);
+  const p3 = partes("Resultado", "Dos casos que entraram em " + nome(mes) + ".", [[palavra("ganhou"), A.ganhos, "ok"], [palavra("acordo"), A.acordos, "acordo"], [palavra("perdeu"), A.perdas, "bad"], ["Concluído", A.feitos, "feito"], [palavra(""), A.abertos, "neutro"]].filter((x) => !cd || x[1] || !["acordo", "feito"].includes(x[2])), String);
+  const p4 = partes("Pagamento", cd ? "De quem recebeu alvará ou combinou antecipado." : "Quem só paga se ganhar entra aqui depois da vitória ou do acordo.", [["Já recebido", A.recebido, "ok"], ["Falta receber", A.falta, "warn"]], real);
 
   // ---------- most common ----------
   const topo5 = (t, campo) => { const m = new Map(); de(mes).forEach((c) => { const r = (c[campo] || "").trim().replace(/\s+/g, " "); if (!r) return; const k = r.toLowerCase(); m.set(k, { r: (m.get(k) || { r }).r, n: (m.get(k) || { n: 0 }).n + 1 }); });
@@ -82,7 +82,7 @@ export function desenhar(caixa, todos, u) {
   // ---------- averages and the table ----------
   const F = M.filter((x) => x.m < agora && x.m >= primeiro), melhor = F.length ? F.reduce((a, b) => (b.n > a.n ? b : a)) : null, pior = F.length ? F.reduce((a, b) => (b.n < a.n ? b : a)) : null;
   const medias = F.length ? el("div", "est-nums", [["Média por mês", dec(soma(F, (x) => x.n) / F.length), "casos novos"], ["Média de valor por mês", real(soma(F, (x) => x.valor) / F.length), "em honorários"], ["Melhor mês", Mai(nome(melhor.m)), cust(melhor.n)], ["Mês mais fraco", Mai(nome(pior.m)), cust(pior.n)]].map(([a, b, c]) => el("div", "stat", el("span", "label", a), el("span", "v", b), el("span", "s", c)))) : null;
-  const tab = el("table", "", el("thead", "", el("tr", "", ["Mês", "Casos novos", "Mudou", "Honorários", "Valor médio", "Ganhou ou acordo", "Recebido", "Falta receber"].map((t) => el("th", "", t)))), el("tbody", "", [...M].reverse().filter((x) => x.m >= primeiro).map((x) => {
+  const tab = el("table", "", el("thead", "", el("tr", "", ["Mês", "Casos novos", "Mudou", "Honorários", "Valor médio", cd ? "Alvarás" : "Ganhou ou acordo", "Recebido", "Falta receber"].map((t) => el("th", "", t)))), el("tbody", "", [...M].reverse().filter((x) => x.m >= primeiro).map((x) => {
     const q = x.m === agora ? contas(de(mais(x.m, -1), diaHoje)) : contas(de(mais(x.m, -1))), v = mais(x.m, -1) >= primeiro ? dif(x.n, q.n) : null, r = v == null ? null : Math.round(v);
     return el("tr", x.m === mes ? "sel" : "", el("td", "", Mai(curto(x.m)) + "/" + x.m.slice(0, 4) + (x.m === agora ? " (até hoje)" : "")), el("td", "", String(x.n)), el("td", "", r == null ? "—" : el("span", "delta " + (r > 0 ? "ok" : r < 0 ? "bad" : ""), r ? (r > 0 ? "▲ " : "▼ ") + Math.abs(r) + "%" : "Igual")), el("td", "", real(x.valor)), el("td", "", x.medio == null ? "—" : real(x.medio)), el("td", "", x.taxa == null ? "—" : pct(x.taxa)), el("td", "", real(x.recebido)), el("td", "", real(x.falta))); })));
   const p7 = painel("Todos os meses em números", "", el("div", "est-tab", tab));

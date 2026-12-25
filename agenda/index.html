@@ -202,7 +202,7 @@ dialog::backdrop { background: rgba(8, 12, 22, 0.55); }
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script type="module">
-import { daArea, normal, etiquetaPagamento } from "../custodias/casos.js";
+import { daArea, palavraEvento, custodia, normal, etiquetaPagamento } from "../custodias/casos.js";
 import { initializeApp } from "../nuvem/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "../nuvem/firebase-auth.js";
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot } from "../nuvem/firebase-firestore.js";
@@ -287,10 +287,10 @@ function cartao(it) {
   const top = el("div", "item-top"); const t = el("div"); t.style.minWidth = "0";
   if (it.tipo === "cust") {
     const c = it.c;
-    t.append(el("span", "tipo", "Audiência"), el("h3", null, c.autuado));
+    t.append(el("span", "tipo", custodia(c) ? "Audiência de custódia" : palavraEvento(c)), el("h3", null, c.autuado));
     top.append(t, el("span", "hora", c.horaAudiencia || "Sem hora"));
     const contr = c.contratanteNome ? c.contratanteNome + (c.parentesco ? " (" + c.parentesco + ")" : "") : "";
-    card.append(top, kv([["Honorários", Number(c.valor) > 0 ? dinheiro(c.valor) : ""], ["Área", c.area], [daArea(c.area).assunto, c.crime], ["Contra", c.contraria], ["Processo", c.numeroProcesso], ["Estado", c.estadoNome], ["Fórum", c.forum], [(daArea(c.area).outro || {}).nome || "Quem contratou", contr], ["Telefone", c.telefone]]));
+    card.append(top, kv([[custodia(c) ? "Valor" : "Honorários", Number(c.valor) > 0 ? dinheiro(c.valor) : ""], ["Área", c.area], [custodia(c) ? "Crime" : daArea(c.area).assunto, c.crime], ["Tipo", c.tipoAud], ["Contra", c.contraria], ["Processo", c.numeroProcesso], ["Estado", c.estadoNome], ["Fórum", c.forum], [(daArea(c.area).outro || {}).nome || "Quem contratou", contr], ["Telefone", c.telefone]]));
     const pg = etiquetaPagamento(c); if (pg) { const w = el("div"); w.appendChild(el("span", "pill " + pg[0], pg[1])); card.appendChild(w); }
     if (c.recado) card.appendChild(el("div", "nota", c.recado));
     const f = el("div", "item-foot"); f.appendChild(el("span", null, "Vem dos Casos"));

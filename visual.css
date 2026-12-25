@@ -74,3 +74,5 @@ html[data-tema].t-custodias #list .card { display: flex; flex-direction: column;
 .t-custodias .grupos .kv > div { grid-template-columns: 96px minmax(0, 1fr); }
 @media (max-width: 760px) { .est-cab { justify-content: center; } .est-area, .est-area select { width: 100%; } }
 @media (max-width: 560px) { #seg-pagamento, #seg-resultado { display: grid; grid-template-columns: 1fr 1fr; } }
+#aud-campos:not([hidden]) { display: flex; flex-direction: column; gap: 14px; margin-top: 12px; }
+@media (max-width: 560px) { #form.custodia :is(#seg-pagamento, #seg-resultado) { grid-template-columns: repeat(3, 1fr); } #form.custodia :is(#seg-pagamento, #seg-resultado) button { padding: 10px 4px; font-size: .88rem; line-height: 1.25; } }
