@@ -9,7 +9,7 @@ const tela = (w, h) => Object.assign(document.createElement("canvas"), { width: 
 
 async function lerFolha(f) { // PDF (first page), PNG or JPG -> an A4 picture, light enough to keep
   let fonte;
-  if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)) { await script("lib/pdf.min.js"); pdfjsLib.GlobalWorkerOptions.workerSrc = new URL("lib/pdf.worker.min.js", document.baseURI).href; const doc = await pdfjsLib.getDocument({ data: await lerArquivo(f, "readAsArrayBuffer") }).promise, pg = await doc.getPage(1), v0 = pg.getViewport({ scale: 1 }), v = pg.getViewport({ scale: 1654 / v0.width }); fonte = tela(v.width, v.height); await pg.render({ canvasContext: fonte.getContext("2d"), viewport: v }).promise; }
+  if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)) { await script("lib/pdf.min.js"); pdfjsLib.GlobalWorkerOptions.workerSrc = new URL("lib/pdf.worker.min.js", document.baseURI).href; const doc = await pdfjsLib.getDocument({ isEvalSupported: false, data: await lerArquivo(f, "readAsArrayBuffer") }).promise, pg = await doc.getPage(1), v0 = pg.getViewport({ scale: 1 }), v = pg.getViewport({ scale: 1654 / v0.width }); fonte = tela(v.width, v.height); await pg.render({ canvasContext: fonte.getContext("2d"), viewport: v }).promise; }
   else fonte = await imagem(await lerArquivo(f, "readAsDataURL"));
   const w = fonte.naturalWidth || fonte.width, h = fonte.naturalHeight || fonte.height, c = tela(1654, 2339), g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(fonte, 0, 0, c.width, c.height);
   return { img: c.toDataURL("image/jpeg", .9), torta: Math.abs(h / w - 1.414) > .09, ...vazio(c) };
