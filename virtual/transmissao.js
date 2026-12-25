@@ -31,7 +31,7 @@ async function iniciar({ nome, pode, comMicrofone }) {
   if (temSom) som.createMediaStreamSource(new MediaStream(tela.getAudioTracks())).connect(saida);
   if (voz) som.createMediaStreamSource(voz).connect(ganhoVoz).connect(saida);
   som.resume().catch(() => {});
-  const eu = t = { uid, sessao: crypto.randomUUID(), pode: pode || null, tela, voz, som, ganhoVoz, fluxo: new MediaStream([video, ...saida.stream.getAudioTracks()]), pares: new Map(), micLigado: !!voz };
+  const eu = t = { uid, sessao: crypto.randomUUID(), pode: pode || null, tela, voz, som, ganhoVoz, fluxo: new MediaStream([video, ...saida.stream.getAudioTracks()]), pares: new Map(), codigos: new Map(), micLigado: !!voz };
   const ref = doc(fs, "escritorio-telao", "atual"), dados = { uid, nome, sessao: eu.sessao, pode: eu.pode, desde: Date.now() };
   try { await setDoc(ref, { ...dados, ativo: Date.now() }); } catch (e) { desligar(eu); throw e; }
   if (t !== eu) return null;
@@ -53,8 +53,8 @@ async function iniciar({ nome, pode, comMicrofone }) {
 
 async function atender(eu, id, pedido) {
   const ref = doc(fs, "escritorio-telao-sinais", id);
-  const cliente = !!pedido.codigo && !!eu.codigo && pedido.codigo === eu.codigo; if (pedido.codigo ? !cliente : eu.pode && !eu.pode.includes(pedido.de)) { eu.pares.set(id, null); updateDoc(ref, { negado: true }).catch(() => {}); return; }
-  const pc = new RTCPeerConnection({ iceServers: SERVIDORES }); pc.cliente = cliente; eu.pares.set(id, pc);
+  const cliente = !!pedido.codigo && eu.codigos.has(pedido.codigo); if (pedido.codigo ? !cliente : eu.pode && !eu.pode.includes(pedido.de)) { eu.pares.set(id, null); updateDoc(ref, { negado: true }).catch(() => {}); return; }
+  const pc = new RTCPeerConnection({ iceServers: SERVIDORES }); pc.cliente = cliente; pc.nome = cliente ? eu.codigos.get(pedido.codigo).nome : ""; eu.pares.set(id, pc);
   pc.addEventListener("connectionstatechange", () => { if (pc.connectionState === "failed") pc.close(); mostrar(); });
   try {
     await pc.setRemoteDescription({ type: "offer", sdp: pedido.oferta });
@@ -75,7 +75,7 @@ function desligar(eu) { // releases the screen and the microphone at once
   if (barra) { vaga.disconnect(); barra.remove(); barra = null; document.documentElement.style.removeProperty("--vaga-transmissao"); }
 }
 function parar() {
-  const eu = t; if (!eu) return; const ids = [...eu.pares.keys()]; desligar(eu); if (eu.codigo) deleteDoc(doc(fs, "codigos", eu.codigo)).catch(() => {});
+  const eu = t; if (!eu) return; const ids = [...eu.pares.keys()]; desligar(eu); for (const n of eu.codigos.keys()) deleteDoc(doc(fs, "codigos", n)).catch(() => {});
   setDoc(doc(fs, "escritorio-telao", "atual"), { uid: eu.uid, nome: "", sessao: "", pode: null, desde: 0, ativo: 0 }).catch(() => {});
   ids.forEach((id) => deleteDoc(doc(fs, "escritorio-telao-sinais", id)).catch(() => {}));
 }
@@ -146,21 +146,20 @@ function montarBarra() {
 }
 function mostrar() {
   if (!barra || !t) return; const n = assistindo();
-  barra.querySelector(".txt").textContent = "Transmitindo · " + (n === 0 ? "ninguém assistindo" : n === 1 ? "1 pessoa assistindo" : n + " pessoas assistindo") + (clientes() ? " (" + (clientes() === 1 ? "1 cliente" : clientes() + " clientes") + ")" : "");
+  barra.querySelector(".txt").textContent = "Transmitindo · " + (n === 0 ? "ninguém assistindo" : n === 1 ? "1 pessoa assistindo" : n + " pessoas assistindo") + (clientes() ? " (" + (clientes() === 1 ? "cliente: " + ([...t.pares.values()].find((pc) => pc && pc.cliente && pc.connectionState === "connected").nome || "1") : clientes() + " clientes") + ")" : "");
   const m = barra.querySelector(".mic"); m.hidden = !t.voz; m.style.display = t.voz ? "" : "none"; m.textContent = t.micLigado ? "Desligar meu microfone" : "Ligar meu microfone";
   const g = barra.querySelector(".gravar"); g.style.display = formato() ? "" : "none"; g.textContent = t.gravacao ? "Parar gravação " + tempo(t.gravacao) : "Gravar";
 }
 
 // ---------- the client watches on the phone ----------
-// A six-digit code that only works for this broadcast and dies with it.
-async function abrirCodigo() {
-  const eu = t; if (!eu) return;
-  if (!eu.codigo) {
-    const n = String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000);
-    try { await setDoc(doc(fs, "codigos", n), { escritorio: window.sistemaEscritorio.id, nome: window.sistemaEscritorio.nome, dono: eu.uid, sessao: eu.sessao, em: Date.now() }); eu.codigo = n; } catch (e) { console.error(e); window.sistemaRecado("Não consegui criar o código. Tente de novo."); return; }
-  }
-  if (t === eu) window.sistemaCodigo(eu.codigo);
+// One six-digit code for each person, with the name and the phone the office wrote (they go over the picture, and the
+// client can't change them). The codes only work for this broadcast and die with it.
+async function criarCodigo(nome, telefone) {
+  const eu = t; if (!eu) return null; const n = String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000);
+  await setDoc(doc(fs, "codigos", n), { escritorio: window.sistemaEscritorio.id, nome: window.sistemaEscritorio.nome, dono: eu.uid, sessao: eu.sessao, cliente: nome, telefone, em: Date.now() });
+  if (t !== eu) { deleteDoc(doc(fs, "codigos", n)).catch(() => {}); return null; } eu.codigos.set(n, { nome, telefone }); return n;
 }
+const abrirCodigo = () => { if (t) window.sistemaCodigo({ lista: () => (t ? [...t.codigos].map(([n, p]) => ({ n, ...p })) : []), criar: criarCodigo }); };
 
 window.escritorioTransmissao = { iniciar, parar, abrirCodigo, ativa: () => !!t, imagem: () => (t ? t.tela.getVideoTracks()[0] : null),
   podeGravar: () => !!formato(), gravar, tempo, alternarGravacao, minhaGravacao: () => t && t.gravacao };

@@ -3,7 +3,7 @@ import { AREAS } from "./custodias/casos.js";
 import { getAuth, onAuthStateChanged, signOut, entrarComo } from "./nuvem/firebase-auth.js";
 import { collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot } from "./nuvem/firebase-firestore.js";
 import { nivel, ehAdmin } from "./nuvem/regras.js";
-import { situacao, diferenca, quando, somaDias, DIAS_TESTE, PLANOS, qualPlano, planoDe, SUPORTE, dataBr, hoje, zap, foneOk } from "./nuvem/plano.js";
+import { situacao, diferenca, quando, somaDias, DIAS_TESTE, PLANOS, qualPlano, planoDe, SUPORTE, dataBr, hoje, zap, foneOk, foneBr } from "./nuvem/plano.js";
 import * as servidor from "./nuvem/servidor.js";
 import * as banco from "./nuvem/banco.js";
 import { criarAvisos, SINO } from "./avisos.js";
@@ -290,9 +290,23 @@ const pgNada = () => [cabeca("Nenhuma ferramenta liberada", "Peça para quem adm
 // ---------- what the tools ask of this page ----------
 window.sistemaRecado = recado;
 window.sistemaDespedida = (cam) => { if (auth.currentUser) updateDoc(doc(fs, cam), { ativo: 0, pc: null, cadeira: null, cama: null }).catch(() => {}); };
-window.sistemaCodigo = (n) => {
-  const link = new URL("assistir.html", location.href).href.split(/[?#]/)[0] + "?c=" + n, t = "Para assistir à audiência, abra " + link + "\nCódigo: " + n;
-  const d = dialogo(el("div.miolo", el("h2", "Mostre a audiência para o cliente"), el("p", "O cliente abre o link no celular e só assiste. Ele não ouve nem vê mais nada do escritório."), el("div.codigo", { ariaLabel: "Código " + n.split("").join(" ") }, n.slice(0, 3) + " " + n.slice(3)), el("p.dica", "O código para de funcionar quando a transmissão acaba."),
-    el("div.acoes", el("button.prim", { onclick: () => copiar(t, "Link e código copiados.") }, "Copiar link e código"), el("a.bt", { href: "https://wa.me/?text=" + encodeURIComponent(t), target: "_blank", rel: "noopener" }, "Mandar no WhatsApp"), el("button", { onclick: () => d.close() }, "Fechar")), el("p.dica", "Teste: por enquanto o link só abre neste navegador. ", el("a", { href: link, target: "_blank", rel: "noopener", style: "color:inherit" }, "Abrir como cliente"))));
+window.sistemaCodigo = ({ lista, criar }) => { // one code per person: the office says who it is, and that name goes over the picture
+  const miolo = el("div.miolo"), d = dialogo(miolo);
+  const pronto1 = ({ n, nome, telefone }) => {
+    const link = new URL("assistir.html", location.href).href.split(/[?#]/)[0] + "?c=" + n, t = "Olá, " + nome.split(" ")[0] + "! Para assistir à audiência, abra " + link + "\nCódigo: " + n + "\n\nEste acesso é só seu. É proibido gravar e compartilhar.";
+    miolo.replaceChildren(el("h2", "Código de " + nome), el("p", "Mande só para " + telefone + ". O nome e o telefone aparecem sobre a imagem da audiência."), el("div.codigo", { ariaLabel: "Código " + n.split("").join(" ") }, n.slice(0, 3) + " " + n.slice(3)), el("p.dica", "O código para de funcionar quando a transmissão acaba."),
+      el("div.acoes", el("a.bt.prim", { href: zap(telefone, t), target: "_blank", rel: "noopener" }, "Mandar no WhatsApp"), el("button", { onclick: () => copiar(t, "Link e código copiados.") }, "Copiar link e código"), el("button", { onclick: novo }, "Colocar outra pessoa"), el("button", { onclick: () => d.close() }, "Fechar")),
+      el("p.dica", "Teste: por enquanto o link só abre neste navegador. ", el("a", { href: link, target: "_blank", rel: "noopener", style: "color:inherit" }, "Abrir como cliente")));
+  };
+  function novo() {
+    const nome = el("input", { maxLength: 60, autocomplete: "off", placeholder: "Nome e sobrenome" }), fone = el("input", { type: "tel", inputMode: "tel", autocomplete: "off", placeholder: "(27) 99999-9999" }), er = erroBox(), ir = el("button.prim", { type: "submit" }, "Criar código"), ja = lista();
+    miolo.replaceChildren(el("form.pilha", { noValidate: true, onsubmit: async (e) => {
+      e.preventDefault(); const quem = nome.value.trim().replace(/\s+/g, " "); if (!/\S{2,} .*\S{2,}/.test(quem)) return mostrarErro(er, "Escreva o nome e o sobrenome.", nome); if (!foneOk(fone.value)) return mostrarErro(er, "Escreva o WhatsApp com DDD. Exemplo: (27) 99999-9999", fone);
+      ir.disabled = true; try { const n = await criar(quem, foneBr(fone.value)); if (!n) { d.close(); recado("A transmissão acabou."); return; } pronto1({ n, nome: quem, telefone: foneBr(fone.value) }); } catch (x) { console.error(x); ir.disabled = false; mostrarErro(er, "Não consegui criar o código. Tente de novo."); }
+    } }, el("h2", "Quem vai assistir?"), el("p", "Cada pessoa recebe um código só dela. O nome e o telefone aparecem sobre a imagem da audiência, e ela não consegue mudar."), campo("Nome completo", nome), campo("WhatsApp", fone, "O link vai para este número."), er, el("div.acoes", ir, el("button", { onclick: () => d.close() }, "Fechar"))),
+      ja.length ? el("div.pilha", el("h2", "Códigos já criados"), ja.map((p) => el("div.acoes.ja-criado", el("span", p.nome), el("button", { onclick: () => pronto1(p) }, "Ver código")))) : "");
+    nome.focus();
+  }
+  novo();
 };
 setInterval(() => { if (eu && ass && (hoje() !== pronto.dia || (ass.teste && chave && !situacao(ass).liberado && JSON.parse(chave)[2]))) { pronto.dia = hoje(); servidor.rodarCobrancas().then(() => setTimeout(pronto, 300)); } }, 60000); pronto.dia = hoje();
