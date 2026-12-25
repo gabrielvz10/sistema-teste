@@ -135,7 +135,7 @@ const url = new URLSearchParams(location.search);
 async function telaEntrar() {
   const como = url.get("como"); if (como) { url.delete("como"); history.replaceState(null, "", location.pathname + location.hash); const p = await banco.ler("acessos/" + como); if (p) { entrarComo({ nome: p.nome, email: p.email }); return; } }
   const novo = url.has("assinar"), g = el("button.google", { onclick: escolherConta }); g.innerHTML = G; g.append(novo ? "Criar conta com o Google" : "Entrar com o Google");
-  porta(el("div.cartao", el("p.produto", "Escritório Completo"), el("h1", novo ? "Crie a sua conta" : "Entre no seu escritório"),
+  porta(el("div.cartao", el("p.produto", "TogaLive"), el("h1", novo ? "Crie a sua conta" : "Entre no seu escritório"),
     el("p.dica", novo ? "Use o seu e-mail do Google. É com ele que você vai entrar sempre." : "Use o e-mail que o escritório cadastrou."), g,
     novo ? el("p.dica", "Já tem conta? ", el("button.link", { onclick: () => { url.delete("assinar"); telaEntrar(); } }, "Entrar")) : el("p.dica", "Ainda não tem escritório aqui? ", el("button.link", { onclick: () => { url.set("assinar", "ilimitado"); telaEntrar(); } }, "Criar conta"))));
 }
@@ -154,7 +154,7 @@ function dialogo(miolo) { const d = el("dialog", { tabIndex: -1 }, miolo); d.add
 function telaContratar() {
   const u = auth.currentUser;
   if (!url.has("assinar")) {
-    porta(el("div.cartao", el("p.produto", "Escritório Completo"), el("h1", "Este e-mail ainda não está em nenhum escritório"), el("p.dica", u.email),
+    porta(el("div.cartao", el("p.produto", "TogaLive"), el("h1", "Este e-mail ainda não está em nenhum escritório"), el("p.dica", u.email),
       el("p", "Se você trabalha em um escritório que já usa o sistema, peça para quem administra adicionar este e-mail. Assim que adicionarem, esta tela abre sozinha."),
       el("div.acoes", el("button.prim", { onclick: () => { url.set("assinar", "ilimitado"); telaContratar(); } }, "Começar teste grátis"), el("button", { onclick: () => signOut(auth) }, "Usar outro e-mail")))); return;
   }
