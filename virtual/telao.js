@@ -52,10 +52,10 @@ export function clicarTelao() {
   if (transmitindo()) { aberto = true; atualizar(); return; }
   if (vivo) { aberto = true; atualizar(); return; }
   if (window.Acesso.nivel("virtual") < 2) { toast("Você pode assistir, mas não transmitir. Quem administra o escritório pode liberar."); return; }
-  if (!navigator.mediaDevices || !fora.navigator.mediaDevices.getDisplayMedia) { toast("Para transmitir, abra o escritório virtual no computador."); return; }
+  if (!navigator.mediaDevices || !fora.navigator.mediaDevices.getDisplayMedia) { toast("Para transmitir, abra esta página no computador."); return; }
   const lista = $("tr-pessoas"); lista.replaceChildren();
   [...estado.outros.entries()].sort((a, b) => (a[1].nome || "").localeCompare(b[1].nome || "")).forEach(([uid, d]) => { const l = el("label", "marca"), c = el("input"); c.type = "checkbox"; c.value = uid; l.append(c, el("span", null, d.nome || "Alguém")); lista.appendChild(l); });
-  if (!lista.children.length) lista.appendChild(el("p", null, "Ninguém mais entrou no escritório virtual ainda."));
+  if (!lista.children.length) lista.appendChild(el("p", null, "Ninguém mais abriu as audiências ainda."));
   $("tr-erro").hidden = true; $("transmitir").hidden = false; $("tr-ir").focus();
 }
 const fecharTransmitir = () => { $("transmitir").hidden = true; };

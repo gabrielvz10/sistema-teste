@@ -163,7 +163,7 @@ export function conectar({ aoEntrar, aoOutro, aoSumir, visual }) {
   onAuthStateChanged(auth, (user) => {
     if (parar) { parar(); parar = null; } if (pararFotos) { pararFotos(); pararFotos = null; } if (batida) clearInterval(batida);
     estado.usuario = user; estado.eu = null; estado.outros.clear();
-    if (!user) { aviso("Entre no sistema para usar o escritório virtual."); return; }
+    if (!user) { aviso("Entre no sistema para ver as audiências."); return; }
     $("aviso").hidden = true;
     const primeiroNome = (user.displayName || user.email || "Eu").replace(/^dra?\.?\s+/i, "").split(/[ @]/)[0];
     let jaVeio = false;
@@ -186,7 +186,7 @@ export function conectar({ aoEntrar, aoOutro, aoSumir, visual }) {
       if (!estado.eu) entrar();
       renderLista();
     }, (e) => {
-      aviso(e && e.code === "permission-denied" ? "O escritório virtual é só para a equipe do escritório." : "Não consegui entrar no escritório virtual. Verifique a internet.");
+      aviso(e && e.code === "permission-denied" ? "As audiências são só para a equipe do escritório." : "Não consegui abrir as audiências. Verifique a internet.");
     });
     pararFotos = onSnapshot(collection(fs, COL_FOTOS), (s) => {
       const tem = new Set(); s.docs.forEach((d) => { tem.add(d.id); carregarFoto(d.id, d.data()); });
