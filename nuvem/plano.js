@@ -1,6 +1,6 @@
 // The two plans, and what each payment situation means.
 // Where customers ask for help. No WhatsApp number yet: the button only shows up when there is one.
-export const SUPORTE = { email: "suporte@exemplo.com", whatsapp: "" };
+export const SUPORTE = { email: "togalive.suporte@gmail.com", whatsapp: "" };
 export const foneOk = (t) => { const n = (t || "").replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, ""); return n.length === 10 || n.length === 11; };
 export const foneBr = (t) => { const n = (t || "").replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, ""); return n.length < 10 ? t : "(" + n.slice(0, 2) + ") " + n.slice(2, -4) + "-" + n.slice(-4); };
 export const zap = (t, texto) => "https://wa.me/55" + (t || "").replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "") + (texto ? "?text=" + encodeURIComponent(texto) : "");
