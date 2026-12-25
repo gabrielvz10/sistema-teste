@@ -74,11 +74,27 @@ export const usados = (d) => { const m = new Map(); for (const o of paragrafos(d
 // ---------- letterhead ----------
 const temConteudo = (x) => !!x && (fundo(x.documentElement, "drawing").length > 0 || fundo(x.documentElement, "pict").length > 0 || x.documentElement.textContent.trim().length > 3);
 const secs = (d) => fundo(d.xml.document.documentElement, "sectPr");
-export const temTimbre = (d) => Object.keys(d.xml).some((p) => /^(header|footer)\d*$/.test(p) && !/9001/.test(p) && temConteudo(d.xml[p])) || kids(kid(d.xml.document.documentElement, "body")).slice(0, 4).some((e) => fundo(e, "drawing").length || fundo(e, "pict").length);
+const desenho = (e) => [...fundo(e, "drawing"), ...fundo(e, "pict")], blocos = (d) => kids(kid(d.xml.document.documentElement, "body"));
+export const temTimbre = (d) => Object.keys(d.xml).some((p) => /^(header|footer)\d*$/.test(p) && !/9001/.test(p) && temConteudo(d.xml[p])) || !!(d.topo0 && d.topo0.length) || blocos(d).slice(0, 4).some((e) => desenho(e).length);
+// Many offices paste the logo and the address in the text itself, above the title, instead of in Word's header. That is a letterhead too: it has to leave when another one comes in.
+const TITULO = /^\W*(contrato|procura[çc][ãa]o|recibo|declara[çc][ãa]o|termo|substabelecimento|notifica[çc][ãa]o|proposta|acordo|aditivo|distrato|requerimento|autoriza[çc][ãa]o|instrumento|excelent[íi]ssim|exmo|ao ju[íi]zo)/i, COMECO = /^\W*(pelo presente|por este|contratante|outorgante|declarante|eu,)/i;
+const CONTATO = /@|www\.|\bcep\b|\boab\b|\bcnpj\b|\btel(efone)?\b|\(\d{2}\)\s?\d{4}|^(rua|r\.|av\.|avenida|pra[çc]a|rodovia|travessa|alameda)\s/i;
+function tirarTopo(d) { // answers with what left and where it was, so that it can come back
+  const fora = [], bs = blocos(d), tira = (e) => { fora.push({ e, pai: e.parentNode, antes: e.nextSibling }); e.remove(); }, texto = (e) => e.textContent.trim();
+  if (!bs.slice(0, 4).some((e) => desenho(e).length)) return fora;
+  let fim = bs.slice(0, 15).findIndex((e) => TITULO.test(texto(e)) || COMECO.test(texto(e))); const ultimo = bs.slice(0, 4).findLastIndex((e) => desenho(e).length);
+  // straight into the parties: the line right above them is a title of another kind, and it stays
+  if (fim > 0 && !TITULO.test(texto(bs[fim]))) for (let i = fim - 1; i >= 0; i--) { const t = texto(bs[i]); if (!t) continue; if (!CONTATO.test(t)) fim = i; break; }
+  for (let i = 0; i < Math.min(bs.length, fim >= 0 ? fim + 1 : 15); i++) { const e = bs[i], t = texto(e); if (e.localName === "sectPr" || fundo(e, "sectPr").length || t.includes("\u27e6")) { if (fim < 0) break; continue; }
+    if (i === fim || t.length > 220) { if (i <= ultimo) for (const g of desenho(e)) if (!texto(g)) tira(g); if (fim < 0) break; continue; }
+    if (fim >= 0 || (desenho(e).length && i <= ultimo && !t) || (!t && i <= ultimo) || CONTATO.test(t)) tira(e); else if (i <= ultimo) { for (const g of desenho(e)) if (!texto(g)) tira(g); } else if (t) break; }
+  return fora;
+}
 // t: null = the one the file came with; "nenhum"; { tipo: "folha", img, topo, base }: a whole sheet behind the text; { tipo: "montado", logo, lw, lh, pos, tam, rodape, cor }
 export async function aplicarTimbre(d, t) {
   const doc = d.xml.document, corpo = kid(doc.documentElement, "body"); if (!secs(d).length) corpo.appendChild(doc.createElementNS(W, "w:sectPr"));
-  if (!d.secs0) d.secs0 = secs(d).map((s) => s.cloneNode(true)); else secs(d).forEach((s, i) => s.replaceWith(d.secs0[i].cloneNode(true))); if (!t) return;
+  if (!d.secs0) d.secs0 = secs(d).map((s) => s.cloneNode(true)); else secs(d).forEach((s, i) => s.replaceWith(d.secs0[i].cloneNode(true)));
+  for (const x of (d.topo0 || []).reverse()) x.pai.insertBefore(x.e, x.antes); d.topo0 = null; if (!t) return; d.topo0 = tirarTopo(d);
   for (const s of secs(d)) for (const e of kids(s)) if (/^(headerReference|footerReference|titlePg)$/.test(e.localName)) e.remove(); if (t === "nenhum") return;
   const z = d.zip, x = (v) => String(v || "").replace(/&/g, "&amp;").replace(/</g, "&lt;"), ns = 'xmlns:w="' + W + '" xmlns:r="' + R + '" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"', cab = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', E = (p) => Math.round(p * 12700);
   const img = t.tipo === "folha" ? t.img : t.logo, ext = img && /^data:image\/jpe?g/.test(img) ? "jpeg" : "png", arq = "media/timbre9001." + ext, s0 = secs(d)[0], pw = TW(num(at(kid(s0, "pgSz"), "w"))) || 595.3, ph = TW(num(at(kid(s0, "pgSz"), "h"))) || 841.9;

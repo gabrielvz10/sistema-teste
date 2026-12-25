@@ -11,6 +11,7 @@ const PALAVRA = /(?:R\$\s?)?[\p{L}\p{N}]+(?:[.\-/'’,@][\p{L}\p{N}]+)*[ªº]?/g
 // o: { modelo, bytes, timbres(), guardarTimbre(t), guardar(m, bytes), sair(), apagar() }
 export function editor(host, o) {
   const E = { nome: "", campos: [], timbre: null, d: null, origem: "", antes: {}, fora: new Set(), ...(o.modelo ? JSON.parse(JSON.stringify(o.modelo)) : {}) }; E.antes = {}; E.fora = new Set();
+  let trocado = !!o.modelo && !!E.timbre && E.timbre !== "word"; // saved with another letterhead: the first one is no longer in the file
   let passo = 0, sel = null, form = null, mexeu = false, valores = {};
   const corpo = el("div.ed-corpo"), trilha = el("ol.trilha"), pe = el("div.ed-pe"), erro = el("p.erro", { role: "alert", hidden: true });
   const falha = (m) => { erro.textContent = m || ""; erro.hidden = !m; if (m) erro.scrollIntoView({ block: "nearest" }); return false; };
@@ -32,7 +33,7 @@ export function editor(host, o) {
   // ---------- 1. the document ----------
   let texto = null;
   async function receber(bytes) {
-    const d = await abrir(bytes); E.d = d; E.antes = {}; E.fora = new Set(); mexeu = true; const velhos = E.campos; E.campos = [];
+    const d = await abrir(bytes); E.d = d; trocado = false; E.antes = {}; E.fora = new Set(); mexeu = true; const velhos = E.campos; E.campos = [];
     // {Nome do cliente} typed in the file becomes a question by itself; one with a known name comes back as it was
     for (const p of paragrafos(d)) for (let m; (m = p.texto.match(/\{\{?\s*([^{}\u27e6\u27e7]{2,60}?)\s*\}\}?/)); ) { const r = m[1].replace(/_/g, " "), igual = (c) => c.rotulo.toLocaleLowerCase("pt-BR") === r.toLocaleLowerCase("pt-BR"); let c = E.campos.find(igual); if (!c) { c = velhos.find(igual); const tipo = tipoDoRotulo(r); c = c ? { ...c } : { rotulo: r[0].toUpperCase() + (r === r.toUpperCase() ? r.slice(1).toLocaleLowerCase("pt-BR") : r.slice(1)), tipo, extenso: extensoDe(tipo, "") }; if (!c.id || acha(c.id)) c.id = novoId(); E.campos.push(c); } marcar(d, [{ o: p, de: m.index, ate: m.index + m[0].length }], c.id); }
     if (E.timbre && typeof E.timbre === "string" && E.timbre !== "word") await porTimbre(); else E.timbre = temTimbre(d) ? "word" : null;
@@ -60,7 +61,7 @@ export function editor(host, o) {
   // ---------- 2. the letterhead ----------
   const porTimbre = async () => { await aplicarTimbre(E.d, E.timbre === "word" || !E.timbre ? null : E.timbre === "nenhum" ? "nenhum" : o.timbres().find((t) => t.id === E.timbre) || null); };
   async function p1() {
-    const ver = el("div.papel"), lista = el("div.timbres", { role: "radiogroup", ariaLabel: "Timbre" }), tem = temTimbre(E.d); if (!E.timbre) E.timbre = tem ? "word" : o.timbres().length ? o.timbres()[0].id : "nenhum";
+    const ver = el("div.papel"), lista = el("div.timbres", { role: "radiogroup", ariaLabel: "Timbre" }), tem = !trocado && temTimbre(E.d); if (!E.timbre) E.timbre = tem ? "word" : o.timbres().length ? o.timbres()[0].id : "nenhum";
     const pintar = async () => { await porTimbre(); await mostrar(E.d, ver, { valor: (id) => rot(acha(id)) }); };
     const linha = (v, t, s, x) => el("label.timbre", el("input", { type: "radio", name: "timbre", value: v, checked: E.timbre === v, onchange: () => { E.timbre = v; mexeu = true; pintar(); } }), x, el("span", el("b", t), el("small", s)));
     const mini = (t) => { const m = el("div.mini"); amostra(m, t).catch(console.error); return m; };
