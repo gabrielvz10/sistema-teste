@@ -8,6 +8,7 @@ export const PLANOS = { individual: { nome: "Individual", preco: 149, dica: "Par
 export const qualPlano = (id) => (PLANOS[id] ? id : "ilimitado");
 export const planoDe = (a) => PLANOS[qualPlano(a && a.plano)];
 export const DIAS_TESTE = 3; // free trial, only with a credit card
+export const ESPERA = 7; // days between asking to erase the office and erasing it
 export const TOLERANCIA = 5; // days late before the office is blocked
 const z = (n) => String(n).padStart(2, "0");
 export const iso = (d) => d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate());

@@ -23,5 +23,11 @@ export async function listar(col) {
   await tx("readonly", (s) => { const a = s.getAllKeys(faixa), b = s.getAll(faixa); a.onsuccess = () => (ks = a.result); b.onsuccess = () => (vs = b.result); });
   return ks.map((k, i) => ({ id: k.slice(col.length + 1), dados: vs[i] }));
 }
+// every document stored below a path, at any depth: [{ cam, dados }]
+export async function varrer(cam) {
+  const faixa = IDBKeyRange.bound(cam + "/", cam + "/\uffff"); let ks, vs;
+  await tx("readonly", (s) => { const a = s.getAllKeys(faixa), b = s.getAll(faixa); a.onsuccess = () => (ks = a.result); b.onsuccess = () => (vs = b.result); });
+  return ks.map((k, i) => ({ cam: k.replace("|", "/"), dados: vs[i] }));
+}
 export const aoMudar = (f) => { ouvintes.add(f); return () => ouvintes.delete(f); };
 export async function apagarTudo() { await tx("readwrite", (s) => s.clear()); avisar("*"); }

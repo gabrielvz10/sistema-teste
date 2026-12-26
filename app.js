@@ -7,6 +7,7 @@ import { situacao, diferenca, quando, somaDias, DIAS_TESTE, PLANOS, qualPlano, p
 import * as servidor from "./nuvem/servidor.js";
 import * as banco from "./nuvem/banco.js";
 import { criarAvisos, SINO } from "./avisos.js";
+import { criarDados } from "./dados.js";
 
 const $ = (id) => document.getElementById(id), auth = getAuth(), fs = {};
 const real = (v) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -42,6 +43,7 @@ const PAGINAS = [
   ["avisos", "Avisos", SINO], ["comeco", "Primeiros passos", '<path d="M4 12l5 5L20 6"/>'], ["equipe", "Equipe", '<circle cx="9" cy="8" r="3.2"/><path d="M3 20v-1a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v1M17 8v6M20 11h-6"/>'],
   ["ajustes", "Ajustes", '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'], ["assinatura", "Assinatura", '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M14 15h3"/>'],
   ["suporte", "Suporte", '<path d="M4 13a8 8 0 0 1 16 0"/><rect x="3" y="13" width="4" height="6" rx="1.5"/><rect x="17" y="13" width="4" height="6" rx="1.5"/><path d="M19 19a4 4 0 0 1-4 3h-2"/>'],
+  ["dados", "Meus dados", '<circle cx="12" cy="8" r="3.6"/><path d="M5 20v-.6A5.4 5.4 0 0 1 10.400 14h3.200A5.400 5.400 0 0 1 19 19.400v.6"/>'],
 ].map(([id, nome, d]) => ({ id, nome, d }));
 const FUNCOES = [
   ["advogado", "Advogado(a)", { virtual: 2, agenda: 2, custodias: 2, prazos: 2, cobrancas: 2, raiox: 2, documentos: 2, pix: 2, pdf: 2 }],
@@ -51,14 +53,16 @@ const FUNCOES = [
 
 // ---------- who is here ----------
 const avisos = criarAvisos({ el, svg, dialogo: (m) => dialogo(m), cabeca: (...a) => cabeca(...a), campo, recado, estado: () => ({ eu, esc, equipe }) });
-let eu = null, esc = null, ass = null, equipe = [], prazos = [], soltarPrazos = null, aberto = "", parar = [];
+const dados = criarDados({ el, cabeca: (...a) => cabeca(...a), campo, dialogo: (m) => dialogo(m), recado, falhou: (e) => falhou(e), abrir: (id) => abrir(id), estado: () => ({ eu, esc, ass, equipe }),
+  sair: async (apagar) => { saindo = true; try { await apagar(); aberto = chave = ""; history.replaceState(null, "", location.pathname); await signOut(auth); } finally { saindo = false; } } }); // leaves by itself once the account is gone
+let saindo = false, eu = null, esc = null, ass = null, equipe = [], prazos = [], soltarPrazos = null, aberto = "", parar = [];
 const soltar = () => { parar.forEach((f) => f()); parar = []; if (soltarPrazos) soltarPrazos(); soltarPrazos = null; prazos = []; avisos.soltar(); };
 const falhou = (e) => { console.error(e); recado(e && e.code === "permission-denied" ? "Você não tem permissão para mudar isso." : "Não consegui salvar. Tente de novo."); };
 onAuthStateChanged(auth, (u) => {
   soltar(); eu = esc = ass = null; equipe = [];
   if (!u) { if (window.escritorioTransmissao) window.escritorioTransmissao.parar(); telaEntrar(); return; }
   parar.push(onSnapshot(doc(fs, "acessos", u.email), async (s) => {
-    if (!s.exists()) { const saiu = !!eu; eu = esc = ass = null; if (saiu) { soltar(); location.reload(); return; } telaContratar(); return; }
+    if (saindo) return; if (!s.exists()) { const saiu = !!eu; eu = esc = ass = null; if (saiu) { soltar(); location.reload(); return; } telaContratar(); return; }
     const novo = s.data(), primeira = !eu; eu = novo;
     if (primeira) {
       updateDoc(doc(fs, "acessos", u.email), { entrou: new Date().toISOString(), nome: novo.nome || u.displayName, uid: u.uid }).catch(console.error);
@@ -73,7 +77,7 @@ onAuthStateChanged(auth, (u) => {
 
 let chave = "";
 function pronto() {
-  if (!eu || !esc || !ass || !equipe.length) return;
+  if (saindo || !eu || !esc || !ass || !equipe.length) return;
   window.sistemaEscritorio = { id: esc.id, nome: esc.nome };
   sessionStorage.setItem("sistema-acesso", JSON.stringify({ nome: eu.nome, papel: eu.papel, pode: eu.pode, escritorio: esc, equipe: equipe.map((p) => p.nome.replace(/^dra?\.?\s+/i, "").split(" ")[0]).filter((n, i, l) => l.indexOf(n) === i) }));
   $("porta").hidden = true; $("app").hidden = false;
@@ -91,35 +95,36 @@ function olharPrazos(s) {
   soltarPrazos = onSnapshot(collection(fs, "prazos"), (x) => { prazos = x.docs.map((d) => d.data()).filter((p) => p.dia && !p.cumprido); if (eu && ass) { menu(situacao(ass)); faixa(situacao(ass)); } }, console.error);
 }
 const urgentes = () => [prazos.filter((p) => p.dia < hoje()).length, prazos.filter((p) => p.dia === hoje()).length];
-const podeAbrir = (id) => TOOLS.some((t) => t.id === id) ? nivel(eu, id) > 0 : id === "suporte" ? true : id === "avisos" ? ["prazos", "custodias", "cobrancas"].some((f) => nivel(eu, f) > 0) : id === "assinatura" ? eu.papel === "dono" : PAGINAS.some((p) => p.id === id) && ehAdmin(eu);
+const podeAbrir = (id) => TOOLS.some((t) => t.id === id) ? nivel(eu, id) > 0 : id === "suporte" || id === "dados" ? true : id === "avisos" ? ["prazos", "custodias", "cobrancas"].some((f) => nivel(eu, f) > 0) : id === "assinatura" ? eu.papel === "dono" : PAGINAS.some((p) => p.id === id) && ehAdmin(eu);
 function menu(s) {
   const m = $("marca"); m.replaceChildren(esc.logo ? el("img", { src: esc.logo, alt: esc.nome }) : el("b", esc.nome));
   const urg = urgentes().reduce((a, b) => a + b, 0), botao = (x) => el("button.item", { onclick: () => abrir(x.id), "data-app": x.id }, svg(x.d), el("span", x.nome), x.id === "prazos" && urg > 0 && el("i.conta", { ariaLabel: urg + (urg === 1 ? " prazo urgente" : " prazos urgentes") }, String(urg)));
-  const fs1 = s.liberado ? [...TOOLS, PAGINAS.find((p) => p.id === "avisos")].filter((t) => podeAbrir(t.id)).map(botao) : [], as = PAGINAS.filter((p) => podeAbrir(p.id) && p.id !== "suporte" && p.id !== "avisos" && (s.liberado || p.id === "assinatura") && !(p.id === "comeco" && esc.comecou)).map(botao);
+  const fs1 = s.liberado ? [...TOOLS, PAGINAS.find((p) => p.id === "avisos")].filter((t) => podeAbrir(t.id)).map(botao) : [], as = PAGINAS.filter((p) => podeAbrir(p.id) && p.id !== "suporte" && p.id !== "dados" && p.id !== "avisos" && (s.liberado || p.id === "assinatura") && !(p.id === "comeco" && esc.comecou)).map(botao);
   [...fs1, ...as].slice(0, 5).forEach((b) => b.classList.add("na-barra"));
-  $("menu-ferramentas").replaceChildren(...(fs1.length ? [el("div.lbl", "Escritório"), ...fs1] : [])); $("menu-admin").replaceChildren(...(as.length ? [el("div.lbl", "Administração"), ...as] : []), el("div.lbl", "Ajuda"), botao(PAGINAS.find((p) => p.id === "suporte")));
+  $("menu-ferramentas").replaceChildren(...(fs1.length ? [el("div.lbl", "Escritório"), ...fs1] : [])); $("menu-admin").replaceChildren(...(as.length ? [el("div.lbl", "Administração"), ...as] : []), el("div.lbl", "Ajuda"), ...PAGINAS.filter((p) => p.id === "suporte" || p.id === "dados").map(botao));
   $("nome-user").textContent = eu.nome; $("email-user").textContent = eu.email; $("av").textContent = inicial(eu.nome); marcar();
 }
 const produto = () => { const p = el("p.produto"); p.innerHTML = '<svg class="logo" viewBox="0 0 96 96" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M71 12H19Q7 12 7 24V60Q7 72 19 72H77Q89 72 89 60V29M34 86H62" stroke-width="7"/><path d="M48 24V59M39 59H57M29 30H67M29 30 21 46H37ZM67 30 59 46H75Z" stroke-width="4.5"/><path d="M21 46a8 8 0 0 0 16 0ZM59 46a8 8 0 0 0 16 0Z" fill="currentColor" stroke="none"/><circle cx="86" cy="14" r="8.5" fill="#ff4b4b" stroke="none"/></svg><span>TogaLive</span>'; return p; };
 const marcar = () => document.querySelectorAll(".item[data-app]").forEach((b) => b.setAttribute("aria-current", b.dataset.app === aberto ? "page" : "false"));
 function faixa(s) {
-  const f = $("faixa"), dono = eu.papel === "dono"; let t = "", b = null;
+  const f = $("faixa"), dono = eu.papel === "dono"; let t = "", b = null, vai = "assinatura";
+  if (ass.apagarEm) { t = "O escritório será apagado em " + dataBr(ass.apagarEm) + "."; b = aberto !== "dados" && "Ver ou desistir"; vai = "dados"; } else
   if (s.id === "atrasada" && ehAdmin(eu)) { t = "O pagamento não caiu. Se não for resolvido, o escritório fecha em " + dataBr(s.bloqueiaEm) + "."; b = "Resolver pagamento"; }
   else if (s.venceHoje && ass.forma === "pix" && dono && !ass.cancelada) { t = "A mensalidade vence hoje."; b = "Pagar com Pix"; }
   const [at, hj] = urgentes(), n = (q, um, varios) => q + " " + (q === 1 ? um : varios), px = !t && aberto !== "prazos" && at + hj > 0;
   if (px) t = [at && n(at, "prazo atrasado", "prazos atrasados"), hj && (at ? n(hj, "vence hoje", "vencem hoje") : n(hj, "prazo vence hoje", "prazos vencem hoje"))].filter(Boolean).join(" e ") + ".";
-  f.hidden = !t; $("app").classList.toggle("avisado", !!t); f.replaceChildren(t, px ? el("button", { onclick: () => abrir("prazos") }, "Ver prazos") : b && dono ? el("button", { onclick: () => abrir("assinatura") }, b) : "");
+  f.hidden = !t; $("app").classList.toggle("avisado", !!t); f.replaceChildren(t, px ? el("button", { onclick: () => abrir("prazos") }, "Ver prazos") : b && dono ? el("button", { onclick: () => abrir(vai) }, b) : "");
 }
 function abrir(id, forcar) {
   menuAberto(false); const s = situacao(ass);
-  if (!s.liberado && id !== "suporte") id = eu.papel === "dono" ? "assinatura" : "bloqueado"; else if (!podeAbrir(id)) id = (TOOLS.find((t) => podeAbrir(t.id)) || { id: "nada" }).id;
+  if (!s.liberado && id !== "suporte" && id !== "dados") id = eu.papel === "dono" ? "assinatura" : "bloqueado"; else if (!podeAbrir(id)) id = (TOOLS.find((t) => podeAbrir(t.id)) || { id: "nada" }).id;
   if (id === aberto && !forcar) return; aberto = id; marcar(); faixa(s); history.replaceState(null, "", "#" + id);
   const tool = TOOLS.some((t) => t.id === id), alvo = id === "virtual" ? "virtual/simples.html" : id + "/index.html";
   $("quadro").hidden = !tool; $("pagina").hidden = tool; $("palco").scrollTop = 0;
   if (tool) { if (!$("quadro").src.endsWith("/" + alvo)) $("quadro").src = alvo; $("pagina").replaceChildren(); } else { $("quadro").src = "about:blank"; desenhar(); }
 }
 addEventListener("hashchange", () => eu && esc && abrir(location.hash.slice(1)));
-function desenhar() { const p = { comeco: pgComeco, avisos: avisos.pagina, equipe: pgEquipe, ajustes: pgAjustes, assinatura: pgAssinatura, bloqueado: pgBloqueado, nada: pgNada, suporte: pgSuporte }[aberto]; const y = $("palco").scrollTop; $("pagina").replaceChildren(el("div.pagina", ...p())); $("palco").scrollTop = y; }
+function desenhar() { const p = { comeco: pgComeco, avisos: avisos.pagina, equipe: pgEquipe, ajustes: pgAjustes, assinatura: pgAssinatura, bloqueado: pgBloqueado, nada: pgNada, suporte: pgSuporte, dados: dados.pagina }[aberto]; const y = $("palco").scrollTop; $("pagina").replaceChildren(el("div.pagina", ...p())); $("palco").scrollTop = y; }
 function menuAberto(v) { $("side").classList.toggle("aberto", v); $("mais").setAttribute("aria-expanded", v); $("mais").replaceChildren(svg(v ? '<path d="M6 6l12 12M18 6L6 18"/>' : '<path d="M4 7h16M4 12h16M4 17h16"/>'), el("span", v ? "Fechar" : "Mais")); }
 $("mais").addEventListener("click", () => menuAberto(!$("side").classList.contains("aberto"))); menuAberto(false);
 document.addEventListener("click", (e) => { if ($("side").classList.contains("aberto") && !e.target.closest("#side")) menuAberto(false); });
@@ -267,7 +272,7 @@ function pgAssinatura() {
     el("div.bloco", el("div.cabeca", el("h2", "Plano " + planoDe(ass).nome), el("span.selo." + cor, s.nome)),
       el("dl.dados", [["Valor", real(planoDe(ass).preco) + " por mês"], ["Pessoas", sozinho() ? "Só você" : "Ilimitadas"], ass.teste && ["Teste grátis até", quando(ass.testeAte)], [ass.teste ? "Primeira cobrança" : "Próxima cobrança", ass.cancelada ? (ass.teste ? "Nenhuma" : "Não renova") : dataBr(ass.proxima)], ["Forma de pagamento", f[ass.forma]], ["Cliente desde", dataBr(ass.desde)]].filter(Boolean).map(([a, b]) => el("div", el("dt", a), el("dd", b)))),
       ass.teste && s.liberado && el("p.dica", ass.cancelada ? "Nada será cobrado. Você usa até o teste acabar, e depois o acesso fecha." : "Se não cancelar até o teste acabar, " + real(planoDe(ass).preco) + " serão cobrados no cartão."),
-      s.liberado && el("div.acoes", !ass.teste && el("button", { onclick: () => servidor.trocarForma(ass.forma === "pix" ? "cartao" : "pix").then(() => recado("Forma de pagamento trocada."), falhou) }, "Trocar para " + (ass.forma === "pix" ? "cartão" : "Pix")), ass.cancelada ? el("button.prim", { onclick: () => servidor.cancelar(false).then(() => recado("Assinatura reativada."), falhou) }, ass.teste ? "Continuar com o plano" : "Reativar assinatura") : cancelar)),
+      s.liberado && el("div.acoes", !ass.teste && el("button", { onclick: () => servidor.trocarForma(ass.forma === "pix" ? "cartao" : "pix").then(() => recado("Forma de pagamento trocada."), falhou) }, "Trocar para " + (ass.forma === "pix" ? "cartão" : "Pix")), ass.apagarEm ? el("button", { onclick: () => abrir("dados") }, "Ver pedido de exclusão") : ass.cancelada ? el("button.prim", { onclick: () => servidor.cancelar(false).then(() => recado("Assinatura reativada."), falhou) }, ass.teste ? "Continuar com o plano" : "Reativar assinatura") : cancelar)),
     mudarDePlano(),
     contato(),
     el("div.bloco", el("h2", "Pagamentos"), !ass.pagamentos.length ? el("p.dica", "Nenhum pagamento ainda.") : el("table", el("thead", el("tr", ["Dia", "Forma", "Valor"].map((t) => el("th", t)))), el("tbody", [...ass.pagamentos].reverse().map((p) => el("tr", el("td", dataBr(p.em)), el("td", f[p.forma] + (p.diferenca ? ", diferença do plano" : "")), el("td", real(p.valor))))))),
