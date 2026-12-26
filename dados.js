@@ -1,6 +1,6 @@
 // "Meus dados": what the system keeps about whoever is signed in, a copy to take away and the way to have it all erased.
 import * as servidor from "./nuvem/servidor.js";
-import { situacao, planoDe, dataBr, hoje, quando, ESPERA } from "./nuvem/plano.js";
+import { situacao, planoDe, dataBr, hoje, quando, ESPERA, SUPORTE } from "./nuvem/plano.js";
 import { normal, daArea, textoResultado, etiquetaPagamento } from "./custodias/casos.js";
 
 const real = (v) => (Number(v) || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -69,7 +69,8 @@ export function criarDados({ el, cabeca, campo, dialogo, recado, falhou, estado,
 
   function pagina() {
     const { eu, esc, ass, equipe } = estado(), dono = eu.papel === "dono", conta = el("div");
-    const pessoa = el("div.bloco", el("h2", "Sobre você"), lista([["Nome", eu.nome], ["E-mail", eu.email], ["Função", funcaoDe(eu)], ["WhatsApp", dono && ass.telefone], ["Na equipe desde", dia(eu.criadoEm)], ["Último acesso", eu.entrou && quando(eu.entrou)], ["Avisos no Telegram", eu.telegram && "Ligados"], ["Aceitou os termos em", eu.aceite && quando(eu.aceite.em)]]));
+    const pessoa = el("div.bloco", el("h2", "Sobre você"), lista([["Nome", eu.nome], ["E-mail", eu.email], ["Função", funcaoDe(eu)], ["WhatsApp", dono && ass.telefone], ["Na equipe desde", dia(eu.criadoEm)], ["Último acesso", eu.entrou && quando(eu.entrou)], ["Avisos no Telegram", eu.telegram && "Ligados"], ["Aceitou os termos em", eu.aceite && quando(eu.aceite.em)]]),
+      el("p", "Dúvida ou pedido sobre os seus dados? Escreva para ", el("a.link", { href: "mailto:" + SUPORTE.email + "?subject=" + encodeURIComponent("Meus dados") }, SUPORTE.email), ". Respondemos em até 15 dias."));
     if (!dono) return [cabeca("Meus dados", "O que o TogaLive guarda sobre você."), pessoa,
       el("div.bloco", el("h2", "Apagar a minha conta"), el("p", "Você sai do escritório, e os seus dados são apagados."), el("div.acoes", el("button.perigo", { onclick: apagarMinha }, "Apagar a minha conta")))];
     servidor.contarDados().then((n) => conta.replaceChildren(lista([["Pessoas", String(equipe.length)], ["Casos", String(n.custodias)], ["Arquivos dos casos", String(n.arquivos)], ["Prazos", String(n.prazos)], ["Compromissos", String(n.compromissos)], ["Cobranças", String(n.contratos)], ["Modelos de contrato", String(n.modelos)], ["Pagamentos", String(ass.pagamentos.length)]])), (e) => { console.error(e); conta.replaceChildren(el("p.dica", "Não consegui contar agora. Abra esta página de novo.")); });
