@@ -1,5 +1,5 @@
 // Letterheads: a ready sheet sent by the office, or one put together here with its logo.
-import { el, campo, dialogo, recado, script } from "./comum.js";
+import { el, campo, dialogo, recado } from "./comum.js";
 import { aplicarTimbre, abrir, deTexto, mostrar } from "./word.js";
 const LINHAS = "Exemplo de documento\n\n" + Array(5).fill("Este texto serve só para você ver como o documento fica com o timbre. Aqui entra o conteúdo do contrato, da procuração ou do recibo que o escritório for usar.").join("\n");
 export async function amostra(host, t) { const d = await abrir(await deTexto(LINHAS)); await aplicarTimbre(d, t); await mostrar(d, host); }
@@ -9,7 +9,7 @@ const tela = (w, h) => Object.assign(document.createElement("canvas"), { width: 
 
 async function lerFolha(f) { // PDF (first page), PNG or JPG -> an A4 picture, light enough to keep
   let fonte;
-  if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)) { await script("lib/pdf.min.js"); pdfjsLib.GlobalWorkerOptions.workerSrc = new URL("lib/pdf.worker.min.js", document.baseURI).href; const doc = await pdfjsLib.getDocument({ isEvalSupported: false, data: await lerArquivo(f, "readAsArrayBuffer") }).promise, pg = await doc.getPage(1), v0 = pg.getViewport({ scale: 1 }), v = pg.getViewport({ scale: 1654 / v0.width }); fonte = tela(v.width, v.height); await pg.render({ canvasContext: fonte.getContext("2d"), viewport: v }).promise; }
+  if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)) { const pdf = await import("./lib/pdf/pdf.min.mjs"), pasta = new URL("./lib/pdf/", import.meta.url).href; pdf.GlobalWorkerOptions.workerSrc = pasta + "pdf.worker.min.mjs"; const doc = await pdf.getDocument({ isEvalSupported: false, enableXfa: false, wasmUrl: pasta, data: await lerArquivo(f, "readAsArrayBuffer") }).promise, pg = await doc.getPage(1), v0 = pg.getViewport({ scale: 1 }), v = pg.getViewport({ scale: 1654 / v0.width }); fonte = tela(v.width, v.height); await pg.render({ canvas: fonte, viewport: v }).promise; }
   else fonte = await imagem(await lerArquivo(f, "readAsDataURL"));
   const w = fonte.naturalWidth || fonte.width, h = fonte.naturalHeight || fonte.height, c = tela(1654, 2339), g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(fonte, 0, 0, c.width, c.height);
   return { img: c.toDataURL("image/jpeg", .9), torta: Math.abs(h / w - 1.414) > .09, ...vazio(c) };
