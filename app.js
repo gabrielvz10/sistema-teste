@@ -228,7 +228,7 @@ function editarPessoa(p) {
     const novo = { ...(p || { criadoEm: new Date().toISOString(), entrou: "" }), email: em, nome: nome.value.trim(), escritorio: esc.id, papel: "equipe", funcao: func, pode }; salvar.disabled = true;
     try { await setDoc(doc(fs, "acessos", em), novo); d.close(); if (p) recado("Mudanças salvas. Já estão valendo."); else convite(novo); } catch (x) { salvar.disabled = false; mostrarErro(er, x.code === "permission-denied" && !p ? "Este e-mail já está em outro escritório. Use outro e-mail." : "Não consegui salvar. Tente de novo."); }
   } }, el("h2", p ? "Mudar " + p.nome : "Adicionar pessoa"), el("div.linha", campo("Nome", nome), campo("E-mail do Google", email)), campo("O que essa pessoa faz", sel), lista, er,
-    el("div.acoes", salvar, el("button", { onclick: () => d.close() }, "Cancelar"), p && el("button.perigo", { onclick: (e) => { const b = e.target; if (b.dataset.certeza) return Promise.all([deleteDoc(doc(fs, "acessos", p.email)), ...(p.uid ? ["escritorio-virtual", "escritorio-virtual-fotos"].map((k) => deleteDoc(doc(fs, k, p.uid))) : [])]).then(() => { d.close(); recado(p.nome + " não entra mais no escritório."); }, falhou); b.dataset.certeza = 1; b.textContent = "Sim, tirar " + p.nome.split(" ")[0] + " da equipe"; } }, "Tirar da equipe"))));
+    el("div.acoes", salvar, el("button", { onclick: () => d.close() }, "Cancelar"), p && el("button.perigo", { onclick: (e) => { const b = e.target; if (b.dataset.certeza) return Promise.all([deleteDoc(doc(fs, "acessos", p.email)), p.uid && deleteDoc(doc(fs, "escritorio-virtual", p.uid))]).then(() => { d.close(); recado(p.nome + " não entra mais no escritório."); }, falhou); b.dataset.certeza = 1; b.textContent = "Sim, tirar " + p.nome.split(" ")[0] + " da equipe"; } }, "Tirar da equipe"))));
 }
 
 // ---------- settings ----------
@@ -295,7 +295,7 @@ const pgNada = () => [cabeca("Nenhuma ferramenta liberada", "Peça para quem adm
 
 // ---------- what the tools ask of this page ----------
 window.sistemaRecado = recado;
-window.sistemaDespedida = (cam) => { if (auth.currentUser) updateDoc(doc(fs, cam), { ativo: 0, pc: null, cadeira: null, cama: null }).catch(() => {}); };
+window.sistemaDespedida = (cam) => { if (auth.currentUser) updateDoc(doc(fs, cam), { ativo: 0 }).catch(() => {}); };
 window.sistemaCodigo = ({ lista, criar }) => { // one code per person: the office says who it is, and that name goes over the picture
   const miolo = el("div.miolo"), d = dialogo(miolo);
   const pronto1 = ({ n, nome, telefone }) => {

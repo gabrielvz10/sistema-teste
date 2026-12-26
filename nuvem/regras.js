@@ -8,7 +8,7 @@ const NEGADO = () => erro("permission-denied");
 export const ehAdmin = (a) => !!a && (a.papel === "dono" || a.papel === "admin");
 export const nivel = (a, f) => (!a ? 0 : ehAdmin(a) ? (f === "documentos" ? 3 : 2) : Number((a.pode || {})[f] ?? (f === "prazos" ? (a.pode || {}).agenda : 0)) || 0); // 0 no access, 1 sees, 2 sees and changes; in documentos, 3 also creates the models. Who joined before Prazos existed gets there what they had in Agenda.
 
-const DE_QUEM = { custodias: "custodias", prazos: "prazos", compromissos: "agenda", contratos: "cobrancas", modelos: "documentos", "modelos-arquivos": "documentos", timbres: "documentos", "escritorio-virtual": "virtual", "escritorio-virtual-fotos": "virtual", "escritorio-telao": "virtual", "escritorio-telao-sinais": "virtual" };
+const DE_QUEM = { custodias: "custodias", prazos: "prazos", compromissos: "agenda", contratos: "cobrancas", modelos: "documentos", "modelos-arquivos": "documentos", timbres: "documentos", "escritorio-virtual": "virtual", "escritorio-telao": "virtual", "escritorio-telao-sinais": "virtual" };
 
 // op: "ler" | "gravar" | "apagar"; cam: full path; novo/antigo: the data; eu: { uid, email } or null
 export async function conferir(op, cam, eu, novo, antigo) {
@@ -44,7 +44,6 @@ export async function conferir(op, cam, eu, novo, antigo) {
     if (p[2] === "escritorio-telao" && n < 2) throw NEGADO();
     if (p[2] === "escritorio-telao" && antigo && antigo.uid !== eu.uid && antigo.ativo && Date.now() - antigo.ativo < 150000) throw NEGADO();
     if (p[2] === "escritorio-virtual" && p[3] !== eu.uid && !(op === "apagar" && ehAdmin(meu))) throw NEGADO();
-    if (p[2] === "escritorio-virtual-fotos" && p[3] !== eu.uid && !ehAdmin(meu)) throw NEGADO();
     return;
   }
   if (n < (f === "documentos" ? 3 : 2)) throw NEGADO();

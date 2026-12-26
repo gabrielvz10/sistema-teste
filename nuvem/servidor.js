@@ -54,7 +54,7 @@ export async function pedirExclusao(sim) { // asking cancels the plan at once; g
 }
 export async function apagarMinhaConta() { // someone of the team; whoever signed up erases the whole office instead
   const u = eu(), a = u && await ler("acessos/" + u.email); if (!a) erro("Entre primeiro."); if (a.papel === "dono") erro("Quem contratou pede a exclusão do escritório.");
-  for (const k of ["escritorio-virtual", "escritorio-virtual-fotos"]) await gravar("escritorios/" + a.escritorio + "/" + k + "/" + u.uid, null);
+  await gravar("escritorios/" + a.escritorio + "/escritorio-virtual/" + u.uid, null);
   await gravar("acessos/" + u.email, null);
 }
 // Erases everything. Only the payment record stays, where no screen reaches it: the law asks for 5 years.
