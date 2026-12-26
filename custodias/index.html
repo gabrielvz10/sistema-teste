@@ -737,7 +737,7 @@ async function enviarArquivo(custId, file) {
   for (let i = 0; i < partes; i++) {
     await setDoc(doc(fs, "custodias", custId, "arquivos", ref.id, "partes", String(i)), { d: b64.slice(i * CHUNK, (i + 1) * CHUNK) });
   }
-  await setDoc(ref, { nome: p.nome, tipo: p.tipo, tamanho: p.blob.size, partes, thumb: p.thumb, criadoEm: new Date().toISOString(), por: usuario ? usuario.email : "" });
+  await setDoc(ref, { nome: p.nome, tipo: p.tipo, tamanho: p.blob.size, partes, thumb: p.thumb, criadoEm: new Date().toISOString() });
 }
 async function listarArquivos(custId) {
   const s = await getDocs(collection(fs, "custodias", custId, "arquivos"));

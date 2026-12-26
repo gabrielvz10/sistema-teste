@@ -755,7 +755,6 @@ input.readout { background: var(--bg); border-style: dashed; cursor: default; fo
       valorTotal: r2(total), valorEntrada: r2(entrada), dataEntrada: entrada > 0 ? dataEntrada : "",
       valorJaPago: r2(jaPago), parcelas: n, valorParcela: r2(valor),
       primeiroVencimento: data, observacao: $("f-obs").value.trim(), pagas,
-      criadoEm: old && old.criadoEm ? old.criadoEm : new Date().toISOString(),
     };
     $("btn-save").disabled = true;
     try {

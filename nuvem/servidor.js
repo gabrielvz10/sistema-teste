@@ -7,10 +7,10 @@ const eu = () => getAuth().currentUser;
 const erro = (m) => { throw new Error(m); };
 async function meuEscritorio() { const u = eu(), a = u && await ler("acessos/" + u.email); if (!a || a.papel !== "dono") erro("Só quem contratou pode mexer na assinatura."); return a.escritorio; }
 
-export async function contratar({ escritorio, nome, telefone, cidade, uf, plano }) { // always a credit card and always starts on the free trial
+export async function contratar({ escritorio, nome, telefone, plano }) { // always a credit card and always starts on the free trial
   const u = eu(); if (!u) erro("Entre primeiro."); if (await ler("acessos/" + u.email)) erro("Este e-mail já está em um escritório.");
   const id = "e" + crypto.randomUUID().replace(/-/g, "").slice(0, 18), h = hoje(), fim = new Date(Date.now() + DIAS_TESTE * 864e5);
-  await gravar("escritorios/" + id, { nome: escritorio, dono: u.email, cidade, uf, logo: "", telefone: "", email: u.email, pix: null, advogados: [], criadoEm: new Date().toISOString() });
+  await gravar("escritorios/" + id, { nome: escritorio, dono: u.email, cidade: "", uf: "", logo: "", telefone: "", email: u.email, pix: null, advogados: [] });
   await gravar("assinaturas/" + id, { telefone: foneBr(telefone || ""), plano: qualPlano(plano), forma: "cartao", teste: true, testeAte: fim.toISOString(), dia: fim.getDate(), desde: h, proxima: iso(fim), cancelada: false, travada: false, recusado: false, pagamentos: [] });
   await gravar("acessos/" + u.email, { email: u.email, nome, escritorio: id, papel: "dono", pode: {}, entrou: new Date().toISOString(), criadoEm: new Date().toISOString() });
 }

@@ -227,7 +227,7 @@ function toast(m) { const t = $("toast"); t.textContent = m; t.hidden = false; c
 
 let usuario = null;
 const mesmoEmail = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
-const primeiroNome = (u) => ((u && (u.displayName || u.email)) || "").split(" ")[0];
+const primeiroNome = (u) => ((u && (u.displayName || u.email)) || "").replace(/^dra?\.?\s+/i, "").split(" ")[0];
 const podeAlterar = () => window.Acesso.mexe;
 
 let custodias = [], cobrancas = [], compromissos = [], prazos = [];
@@ -368,10 +368,9 @@ $("form").addEventListener("submit", async (ev) => {
   if (!dia) return erro("Escolha o dia.");
   if (!usuario) return erro("Entre no site do escritório para salvar.");
   const body = { titulo, dia, hora: $("f-hora").value, obs: $("f-obs").value.trim() };
-  const agora = new Date().toISOString();
   try {
-    if (editando) await updateDoc(doc(colComp, editando.id), Object.assign(body, { atualizadoEm: agora, atualizadoPor: usuario.email || "" }));
-    else await setDoc(doc(colComp), Object.assign(body, { criadoPor: usuario.email || "", criadoPorNome: primeiroNome(usuario), criadoEm: agora }));
+    if (editando) await updateDoc(doc(colComp, editando.id), body);
+    else await setDoc(doc(colComp), Object.assign(body, { criadoPorNome: primeiroNome(usuario) }));
   } catch (e) { return erro(erroGravar(e)); }
   selecionado = dia; mes = new Date(Number(dia.slice(0, 4)), Number(dia.slice(5, 7)) - 1, 1);
   $("dlg").close(); toast(editando ? "Compromisso alterado." : "Compromisso adicionado."); render();

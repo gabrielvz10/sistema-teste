@@ -119,7 +119,7 @@ import { getAuth, onAuthStateChanged } from "../nuvem/firebase-auth.js";
 import { initializeFirestore, collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot } from "../nuvem/firebase-firestore.js";
 const fb = initializeApp(), auth = getAuth(fb), col = collection(initializeFirestore(fb, {}), "prazos");
 
-// prazos/{id}: { titulo, dia, cliente, processo, responsavel, obs, criadoPor, criadoEm, cumprido: "" | ISO moment, cumpridoPor }
+// prazos/{id}: { titulo, dia, cliente, processo, responsavel, obs, cumprido: "" | ISO moment, cumpridoPor }
 // The last day is always what the person typed: nothing here works out a legal deadline.
 const $ = (id) => document.getElementById(id), pad = (n) => String(n).padStart(2, "0");
 const iso = (d) => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()), hoje = () => iso(new Date());
@@ -192,7 +192,7 @@ $("form").addEventListener("submit", async (ev) => {
   if (!v("f-cliente")) return erro("Escreva o nome do cliente.", "f-cliente");
   if (!v("f-quem")) return erro("Escolha quem vai fazer.", "f-quem");
   const d = { titulo: v("f-titulo"), dia: v("f-dia"), cliente: v("f-cliente"), responsavel: v("f-quem"), processo: v("f-processo"), obs: v("f-obs") };
-  try { if (editando) await updateDoc(doc(col, editando.id), d); else await setDoc(doc(col), { ...d, cumprido: "", cumpridoPor: "", criadoPor: window.Acesso.nome, criadoEm: new Date().toISOString() }); } catch (e) { return erro("Não consegui salvar. Verifique a internet e tente de novo."); }
+  try { if (editando) await updateDoc(doc(col, editando.id), d); else await setDoc(doc(col), { ...d, cumprido: "", cumpridoPor: "" }); } catch (e) { return erro("Não consegui salvar. Verifique a internet e tente de novo."); }
   $("dlg").close(); toast(editando ? "Prazo alterado." : "Prazo adicionado."); if (!editando && aba !== "aberto") { aba = "aberto"; render(); }
 });
 $("btn-excluir").addEventListener("click", async (e) => { const b = e.currentTarget; if (!b.dataset.certeza) { b.dataset.certeza = 1; b.textContent = "Sim, excluir este prazo"; return; } try { await deleteDoc(doc(col, editando.id)); $("dlg").close(); toast("Prazo excluído."); } catch (x) { falhou(x); } });
