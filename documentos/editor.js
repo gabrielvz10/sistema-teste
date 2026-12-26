@@ -1,6 +1,6 @@
 // Making a model, one step at a time: the document, the letterhead, what changes, and a test before saving.
 import { el, campo, recado, limpar, $ } from "./comum.js";
-import { abrir, salvar, mostrar, soTexto, paragrafos, achar, marcar, trocarCampos, usados, temTimbre, aplicarTimbre, deTexto, TOKEN } from "./word.js";
+import { abrir, abrirModelo, salvar, mostrar, soTexto, paragrafos, achar, marcar, trocarCampos, usados, temTimbre, aplicarTimbre, deTexto, TOKEN } from "./word.js";
 import { TIPOS, achados, pareceCom, extensoDe, tipoDoRotulo, exemplo, escrito, advogados } from "./campos.js";
 import { criarTimbre, amostra } from "./timbre.js";
 import { formulario, baixar } from "./preencher.js";
@@ -33,7 +33,7 @@ export function editor(host, o) {
   // ---------- 1. the document ----------
   let texto = null;
   async function receber(bytes) {
-    const d = await abrir(bytes); E.d = d; trocado = false; E.antes = {}; E.fora = new Set(); mexeu = true; const velhos = E.campos; E.campos = [];
+    const d = await abrirModelo(bytes); E.d = d; trocado = false; E.antes = {}; E.fora = new Set(); mexeu = true; const velhos = E.campos; E.campos = [];
     // {Nome do cliente} typed in the file becomes a question by itself; one with a known name comes back as it was
     for (const p of paragrafos(d)) for (let m; (m = p.texto.match(/\{\{?\s*([^{}\u27e6\u27e7]{2,60}?)\s*\}\}?/)); ) { const r = m[1].replace(/_/g, " "), igual = (c) => c.rotulo.toLocaleLowerCase("pt-BR") === r.toLocaleLowerCase("pt-BR"); let c = E.campos.find(igual); if (!c) { c = velhos.find(igual); const tipo = tipoDoRotulo(r); c = c ? { ...c } : { rotulo: r[0].toUpperCase() + (r === r.toUpperCase() ? r.slice(1).toLocaleLowerCase("pt-BR") : r.slice(1)), tipo, extenso: extensoDe(tipo, "") }; if (!c.id || acha(c.id)) c.id = novoId(); E.campos.push(c); } marcar(d, [{ o: p, de: m.index, ate: m.index + m[0].length }], c.id); }
     if (E.timbre && typeof E.timbre === "string" && E.timbre !== "word") await porTimbre(); else E.timbre = temTimbre(d) ? "word" : null;
@@ -124,5 +124,5 @@ export function editor(host, o) {
     corpo.replaceChildren(el("div.lados", el("div.lado-a", el("div.ed-dito", el("h3", "Teste antes de salvar"), el("p", "É isto que a equipe vai ver. Os dados são inventados: mude e veja no documento.")), formulario(E.campos, valores, pintar)), el("div.rolo", ver))); pintar();
   }
   async function fim() { const b = $("ed-ir"); b.disabled = true; b.textContent = "Salvando…"; try { await o.guardar({ nome: E.nome.trim(), campos: E.campos, timbre: E.timbre, origem: E.origem, arquivo: E.arquivo || "" }, await salvar(E.d)); } catch (e) { console.error(e); b.disabled = false; b.textContent = "Salvar modelo"; falha(e.code === "permission-denied" ? "Você não tem permissão para salvar modelos." : "Não consegui salvar. Tente de novo."); } }
-  return (async () => { if (o.bytes) { E.d = await abrir(o.bytes); } await ir(0); })();
+  return (async () => { if (o.bytes) { E.d = await abrirModelo(o.bytes, E.timbre); } await ir(0); })();
 }

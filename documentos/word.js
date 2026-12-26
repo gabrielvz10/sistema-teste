@@ -86,17 +86,68 @@ export const temTimbre = (d) => Object.keys(d.xml).some((p) => /^(header|footer)
 // Many offices paste the logo and the address in the text itself, above the title, instead of in Word's header. That is a letterhead too: it has to leave when another one comes in.
 const TITULO = /^\W*(contrato|procura[çc][ãa]o|recibo|declara[çc][ãa]o|termo|substabelecimento|notifica[çc][ãa]o|proposta|acordo|aditivo|distrato|requerimento|autoriza[çc][ãa]o|instrumento|excelent[íi]ssim|exmo|ao ju[íi]zo)/i, COMECO = /^\W*(pelo presente|por este|contratante|outorgante|declarante|eu,)/i;
 const CONTATO = /@|www\.|\bcep\b|\boab\b|\bcnpj\b|\btel(efone)?\b|\(\d{2}\)\s?\d{4}|^(rua|r\.|av\.|avenida|pra[çc]a|rodovia|travessa|alameda)\s/i;
+const palavras = (e) => fundo(e, "t").map((t) => t.textContent).join("").trim(); // only what is read: a floating picture keeps its position as text too
 function tirarTopo(d) { // answers with what left and where it was, so that it can come back
-  const fora = [], bs = blocos(d), tira = (e) => { fora.push({ e, pai: e.parentNode, antes: e.nextSibling }); e.remove(); }, texto = (e) => e.textContent.trim();
-  if (!bs.slice(0, 4).some((e) => desenho(e).length)) return fora;
+  const fora = [], bs = blocos(d), tira = (e) => { fora.push({ e, pai: e.parentNode, antes: e.nextSibling }); e.remove(); }, texto = palavras;
+  if (!bs.slice(0, 4).some((e) => desenho(e).length)) return tirarCopias(d, fora, tira);
   let fim = bs.slice(0, 15).findIndex((e) => TITULO.test(texto(e)) || COMECO.test(texto(e))); const ultimo = bs.slice(0, 4).findLastIndex((e) => desenho(e).length);
   // straight into the parties: the line right above them is a title of another kind, and it stays
   if (fim > 0 && !TITULO.test(texto(bs[fim]))) for (let i = fim - 1; i >= 0; i--) { const t = texto(bs[i]); if (!t) continue; if (!CONTATO.test(t)) fim = i; break; }
   for (let i = 0; i < Math.min(bs.length, fim >= 0 ? fim + 1 : 15); i++) { const e = bs[i], t = texto(e); if (e.localName === "sectPr" || fundo(e, "sectPr").length || t.includes("\u27e6")) { if (fim < 0) break; continue; }
     if (i === fim || t.length > 220) { if (i <= ultimo) for (const g of desenho(e)) if (!texto(g)) tira(g); if (fim < 0) break; continue; }
     if (fim >= 0 || (desenho(e).length && i <= ultimo && !t) || (!t && i <= ultimo) || CONTATO.test(t)) tira(e); else if (i <= ultimo) { for (const g of desenho(e)) if (!texto(g)) tira(g); } else if (t) break; }
+  return tirarCopias(d, fora, tira);
+}
+// The same logo is often pasted again further down, page after page. Those copies leave too; a signature or any other picture of the document stays.
+function tirarCopias(d, fora, tira) {
+  const fotos = (e, parte) => fundo(e, "blip").map((b) => at(b, "embed")).concat(fundo(e, "imagedata").map((b) => at(b, "id"))).map((id) => { const r = (d.rels[parte] || {})[id]; return r && d.midia[r.alvo]; }).filter(Boolean), doTimbre = new Set();
+  for (const p of Object.keys(d.xml)) if (/^(header|footer)\d*$/.test(p) && !/9001/.test(p) && d.xml[p]) fotos(d.xml[p].documentElement, p).forEach((f) => doTimbre.add(f));
+  for (const { e } of fora) fotos(e, "document").forEach((f) => doTimbre.add(f));
+  const s = secs(d)[0], ph = (TW(num(at(kid(s, "pgSz"), "h"))) || 841.9) * 12700, pw = (TW(num(at(kid(s, "pgSz"), "w"))) || 595.3) * 12700, contatos = new Set(fora.map(({ e }) => palavras(e)).filter((t) => t.length > 6 && CONTATO.test(t)));
+  const naBorda = (g) => { const a = g.firstElementChild; if (!a || a.localName !== "anchor") return false; const v = kid(a, "positionV"), ex = kid(a, "extent"); if (at(v, "relativeFrom") !== "page" || !kid(v, "posOffset")) return false; const y = Number(kid(v, "posOffset").textContent), h = Number(at(ex, "cy")), w = Number(at(ex, "cx")); return (at(a, "behindDoc") === "1" || w > pw * .4) && (y + h < ph * .22 || y > ph * .8 || (w > pw * .9 && h > ph * .9)); };
+  let perto = -9; blocos(d).forEach((b, i) => { let saiu = false; for (const g of desenho(b)) if (g.isConnected !== false && b.contains(g) && !palavras(g) && (fotos(g, "document").some((f) => doTimbre.has(f)) || naBorda(g))) { tira(g); saiu = true; }
+    if (saiu) perto = i; const t = palavras(b), fixo = b.localName === "sectPr" || fundo(b, "sectPr").length; if (!fixo && ((saiu && !t && !desenho(b).length) || (i - perto < 5 && contatos.has(t)))) tira(b); });
   return fora;
 }
+export function limparCopias(d) { tirarCopias(d, [], (e) => e.remove()); } // models saved before this existed
+
+export async function abrirModelo(bytes, timbre) { const d = await abrir(bytes); if (timbre && timbre !== "word") limparCopias(d); try { await firmarAssinaturas(d); } catch (e) { console.error(e); } return d; } // the model still opens if the signatures can't be read
+
+// ---------- signatures ----------
+// Two people side by side are often lined up with dozens of spaces: another name in there and everything slides. Here each one gets a column of its own.
+const VAO = /[ \u00a0]*(?:\t|[ \u00a0]{6})[ \u00a0\t]*/g, ASSINA = /\bOAB\b|\bCPF\b|\bCNPJ\b|\d{3}\.\d{3}\.\d{3}-\d{2}|\u27e6/i;
+function letras(p) { // every letter with the run it lives in; null when there is something here that can't be taken apart
+  const l = []; for (const c of kids(p)) { if (["pPr", "proofErr", "bookmarkStart", "bookmarkEnd"].includes(c.localName)) continue; if (c.localName !== "r") return null; for (const x of kids(c)) if (x.localName === "t") for (let i = 0; i < x.textContent.length; i++) l.push([x.textContent[i], c]); else if (x.localName === "tab") l.push(["\t", c]); else if (x.localName === "br" && !at(x, "type")) l.push(["\n", c]); else if (!["rPr", "lastRenderedPageBreak"].includes(x.localName)) return null; } return l;
+}
+function linhasDe(p) { // [[left, right], …], each side { de, ate } or null
+  const l = letras(p); if (!l || kid(kid(p, "pPr"), "sectPr")) return null; const s = l.map((x) => x[0]).join(""), out = []; let n = 0, b = 0, duas = false, maior = 0;
+  for (const t of s.split("\n")) { const ps = []; let a = 0; for (const m of t.matchAll(VAO)) { ps.push([a, m.index]); a = m.index + m[0].length; } ps.push([a, t.length]); const vazio = ([i, j]) => !t.slice(i, j).trim(), frente = ps.length > 1 && vazio(ps[0]), q = ps.filter((x) => !vazio(x)).map(([i, j]) => { while (/\s/.test(t[i])) i++; while (/\s/.test(t[j - 1])) j--; return { de: b + i, ate: b + j, t: t.slice(i, j) }; });
+    n = Math.max(n, q.length); if (q.length > 1) duas = true; for (const x of q) maior = Math.max(maior, x.t.length); if (q.length === 1 && frente) out.push([null, q[0]]); else if (!q.length) out.push([null, null]); else for (let i = 0; i < q.length; i += 2) out.push([q[i], q[i + 1] || null]); b += t.length + 1; }
+  return { l, s, linhas: out, n, duas, maior };
+}
+export async function firmarAssinaturas(d) {
+  const doc = d.xml.document, bs = blocos(d), ini = Math.max(0, bs.length - 25), cand = [], mk = (n, a = {}, ...f) => { const e = doc.createElementNS(W, "w:" + n); for (const k in a) e.setAttributeNS(W, "w:" + k, String(a[k])); e.append(...f); return e; };
+  for (let i = ini; i < bs.length; i++) { const p = bs[i]; if (p.localName !== "p") continue; const r = linhasDe(p); if (r) cand.push({ i, p, ...r }); }
+  // the date pushed to the right with spaces: to the right for real, so that a longer month doesn't break it in two
+  for (const c of cand) if (/^[ \u00a0]{20,}\S[^\n\t]{4,60}$/.test(c.s.trimEnd()) && c.linhas.length === 1 && !c.duas) { const k = c.s.search(/[^ \u00a0]/), novos = corrida(c, k, c.s.trimEnd().length); let pr = kid(c.p, "pPr"); if (!pr) pr = mk("pPr"); for (const e of kids(pr)) if (e.localName === "jc") e.remove(); pr.insertBefore(mk("jc", { val: "right" }), kids(pr).find((e) => ["textDirection", "textAlignment", "textboxTightWrap", "outlineLvl", "divId", "cnfStyle", "rPr", "sectPr", "pPrChange"].includes(e.localName)) || null); c.p.replaceChildren(pr, ...novos); }
+  const pares = cand.filter((c) => c.duas && c.maior < 70), sozinhas = cand.filter((c) => !c.duas && c.linhas.length === 1 && c.s.length < 100 && /^\s*[\p{Lu}\u27e6].{2,60}?\s+[-–,]?\s*OAB\b[^a-z]{3,40}$/u.test(c.s)); if (!pares.length && !sozinhas.length) return;
+  // where things are on the page today
+  const fora = cr("div"); fora.style.cssText = "position:fixed;left:-12000px;top:0;width:1000px;visibility:hidden"; document.body.append(fora); let onde;
+  try { const { ts } = await desenhar(d, fora, { valor: (id) => ({ t: "FULANO DE TAL SILVA", c: "" }) }), px = 96 / 72; const mapa = new Map(); fora.querySelectorAll("[data-t]").forEach((e) => { const t = ts[Number(e.dataset.t)]; if (!mapa.has(t)) mapa.set(t, []); mapa.get(t).push(e); });
+    onde = (c, k) => { let b = 0; for (const r of kids(c.p, "r")) for (const x of kids(r)) { const n = x.localName === "t" ? x.textContent.length : x.localName === "tab" || x.localName === "br" ? 1 : 0; if (x.localName === "t" && k >= b && k < b + n) { const o = k - b, e = (mapa.get(x) || []).filter((q) => q.dataset.o != null && Number(q.dataset.o) <= o).pop() || (mapa.get(x) || [])[0]; if (!e || !e.firstChild) return null; const g = document.createRange(), z = Math.min(Math.max(0, o - Number(e.dataset.o || 0)), e.firstChild.length - 1); g.setStart(e.firstChild, z); g.setEnd(e.firstChild, z + 1); const q = g.getBoundingClientRect(), C = e.closest(".corpo"); return C ? { x: (q.left - C.getBoundingClientRect().left) / px, y: q.top, larg: C.offsetWidth / px } : null; } b += n; } return null; };
+    for (const c of pares) { const f = c.linhas.find((l) => l[0] && l[1]); c.a = onde(c, f[0].de); c.b = onde(c, f[1].de); const pts = c.n > 2 ? c.linhas.flat().filter(Boolean).map((q) => onde(c, q.de)) : []; if (pts.length > 2 && pts.every(Boolean) && pts.every((q) => Math.abs(q.y - pts[0].y) < 4)) c.fora = true; } // really three or more on one line: leave it
+    for (const c of sozinhas) { const a = onde(c, c.s.search(/\S/)), k = c.s.search(/OAB\b/), b = onde(c, k), ind = kid(kid(c.p, "pPr"), "ind"); c.k = k; c.quebra = (a && b && b.y - a.y > 4) || (val(kid(c.p, "pPr"), "jc") === "center" && TW(num(at(ind, "left"))) > 100 && TW(num(at(ind, "right"))) > 100); }
+  } finally { fora.remove(); }
+  for (const c of sozinhas) if (c.quebra) { let j = c.k; while (j > 0 && /\s/.test(c.s[j - 1])) j--; const pr = kid(c.p, "pPr"), novos = [...corrida(c, 0, j), ...corrida(c, c.k, c.s.length)], q = corrida(c, 0, j).length; novos.splice(q, 0, mk("r", {}, mk("br"))); c.p.replaceChildren(...(pr ? [pr] : []), ...novos); }
+  function corrida(c, de, ate) { const out = []; let r = null, dono = null, t = ""; const fecha = () => { if (r) { const x = mk("t"); x.textContent = t; x.setAttributeNS(XMLNS, "xml:space", "preserve"); r.append(x); out.push(r); } r = null; t = ""; }; for (const [ch, o] of c.l.slice(de, ate)) { if (o !== dono || !r) { fecha(); dono = o; r = mk("r"); const rp = kid(o, "rPr"); if (rp) r.append(rp.cloneNode(true)); } t += ch === "\t" ? " " : ch; } fecha(); return out; }
+  const grupos = []; for (const c of cand) { const g = grupos[grupos.length - 1], ult = g && g[g.length - 1]; if (pares.includes(c) && !c.fora) { if (ult && ult.i === c.i - 1) g.push(c); else grupos.push([c]); } else if (ult && ult.i === c.i - 1 && !c.duas && c.linhas.length === 1 && c.s.trim().length < 45 && ASSINA.test(c.s)) g.push(c); }
+  for (const g of grupos) { if (!g.some((c) => ASSINA.test(c.s))) continue; const m = g.find((c) => c.a && c.b && c.b.x - c.a.x > 60 && Math.abs(c.a.y - c.b.y) < 4) || g.find((c) => c.a); if (!m || !m.a) continue; const larg = m.a.larg, xa = Math.max(0, Math.min(m.a.x, larg * .4)), xb = Math.max(larg * .38, Math.min(m.b && Math.abs(m.a.y - m.b.y) < 4 ? m.b.x : larg * .55, larg * .66)), dx = (v) => Math.round(v * 20), w1 = dx(xb - xa), w2 = dx(larg - xb);
+    const cel = (c, q, w) => { const pr = kid(c.p, "pPr"), np = pr ? pr.cloneNode(true) : mk("pPr"); for (const e of kids(np)) if (["ind", "tabs", "jc", "pageBreakBefore", "keepNext"].includes(e.localName)) e.remove(); const dep = kids(np).find((e) => ["textDirection", "textAlignment", "textboxTightWrap", "outlineLvl", "divId", "cnfStyle", "rPr", "sectPr", "pPrChange"].includes(e.localName)) || null, ct = kids(np).find((e) => ["contextualSpacing", "mirrorIndents", "suppressOverlap"].includes(e.localName)) || dep; np.insertBefore(mk("ind", { left: 0, right: 0, firstLine: 0 }), ct); np.insertBefore(mk("jc", { val: "left" }), dep); return mk("tc", {}, mk("tcPr", {}, mk("tcW", { w, type: "dxa" })), mk("p", {}, np, ...(q ? corrida(c, q.de, q.ate) : []))); };
+    const sem = ["top", "left", "bottom", "right", "insideH", "insideV"].map((k) => mk(k, { val: "nil" })), t = mk("tbl", {}, mk("tblPr", {}, mk("tblW", { w: w1 + w2, type: "dxa" }), mk("tblInd", { w: dx(xa), type: "dxa" }), mk("tblBorders", {}, ...sem), mk("tblLayout", { type: "fixed" }), mk("tblCellMar", {}, mk("left", { w: 0, type: "dxa" }), mk("right", { w: 120, type: "dxa" }))), mk("tblGrid", {}, mk("gridCol", { w: w1 }), mk("gridCol", { w: w2 })));
+    for (const c of g) for (const [a, b] of c.linhas) t.append(mk("tr", {}, mk("trPr", {}, mk("cantSplit")), cel(c, a, w1), cel(c, b, w2)));
+    g[0].p.replaceWith(t); g.slice(1).forEach((c) => c.p.remove()); const dep = t.nextElementSibling; if (!dep || dep.localName !== "p") t.after(mk("p", {}, mk("pPr", {}, mk("spacing", { before: 0, after: 0, line: 20, lineRule: "exact" })))); }
+}
+
 // t: null = the one the file came with; "nenhum"; { tipo: "folha", img, topo, base }: a whole sheet behind the text; { tipo: "montado", logo, lw, lh, pos, tam, rodape, cor }
 export async function aplicarTimbre(d, t) {
   const doc = d.xml.document, corpo = kid(doc.documentElement, "body"); if (!secs(d).length) corpo.appendChild(doc.createElementNS(W, "w:sectPr"));
