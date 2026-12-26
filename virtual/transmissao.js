@@ -5,7 +5,7 @@ import { getApp } from "../nuvem/firebase-app.js";
 import { getAuth, onAuthStateChanged } from "../nuvem/firebase-auth.js";
 import { getFirestore, collection, doc, query, where, setDoc, updateDoc, deleteDoc, onSnapshot } from "../nuvem/firebase-firestore.js";
 
-const SERVIDORES = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"] }];
+const SERVIDORES = [{ urls: "stun:stun.cloudflare.com:3478" }];
 const fs = getFirestore(getApp()), auth = getAuth(getApp());
 let t = null; // the broadcast in progress
 

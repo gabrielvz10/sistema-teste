@@ -4,7 +4,7 @@ import { onAuthStateChanged } from "../nuvem/firebase-auth.js";
 import { collection, doc, setDoc, deleteDoc, onSnapshot } from "../nuvem/firebase-firestore.js";
 import { $, el, estado, fs, auth, toast } from "./comum.js";
 
-const SERVIDORES = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"] }];
+const SERVIDORES = [{ urls: "stun:stun.cloudflare.com:3478" }];
 const SEM_SINAL_MS = 150000; // the broadcaster confirms every 20 s (up to 1 min when the tab is in the background)
 let vivo = null, visto = { ativo: 0, em: 0 }, ligado = false;
 
